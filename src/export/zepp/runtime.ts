@@ -415,6 +415,9 @@ WatchFace({
           } else if (l.source === 'monthday') {
             const date = num(time && time.getDate ? time.getDate() : 1) || 1 // 1..31
             delta = (((date - 1) % 31 + 31) % 31) * (360 / 31)
+          } else if (l.source === 'hour') {
+            const h = time ? time.getHours() % 12 : 0
+            delta = h * 30
           }
           const deg = l.offset + (l.reverse ? -delta : delta)
           try { w.setProperty(ui.prop.ANGLE, ((deg % 360) + 360) % 360) } catch (e) { /* ignore */ }

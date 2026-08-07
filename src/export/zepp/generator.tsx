@@ -105,7 +105,7 @@ interface PointerSpec {
 }
 
 interface RotatorSpec {
-  source: 'weekday' | 'monthday' | 'battery';
+  source: 'weekday' | 'monthday' | 'battery' | 'hour';
   path: string; cx: number; cy: number; px: number; py: number; offset: number; aod: boolean;
   /** Rotate counterclockwise as the value grows (CCW dial artwork) */
   reverse?: boolean;
@@ -357,7 +357,13 @@ export async function generateZeppProject(
         const cy = Math.round(world.y);
         const px = Math.round(w / 2 + (world.x - el.x));
         const py = Math.round(h / 2 + (world.y - el.y));
-        if (source === 'hour' || source === 'minute' || source === 'second') {
+        const stepped =
+          source === 'hour' && (el.type === 'hand' ? el.steppedHour : el.rotateSteppedHour);
+        if (stepped) {
+          layers.push({
+            kind: 'rotator', source: 'hour', path: name, cx, cy, px, py, offset: el.rotation, aod,
+          });
+        } else if (source === 'hour' || source === 'minute' || source === 'second') {
           if (el.rotation !== 0) {
             warnings.push(
               `"${el.name}" has a manual rotation of ${el.rotation}° — Zepp OS pointers ignore it (time drives the angle).`,

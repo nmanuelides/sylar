@@ -705,9 +705,9 @@ export function ElementRenderer({
 
 /** Live rotation for hands and any element with `rotateWith` set (0 for everything else). */
 export function elementTimeRotation(el: WatchElement, data: LiveData): number {
-  if (el.type === 'hand') return handAngle(el.hand, data.now);
+  if (el.type === 'hand') return handAngle(el.hand, data.now, el.hand === 'hour' && el.steppedHour);
   if (el.rotateWith) {
-    const angle = rotationSourceAngle(el.rotateWith, data);
+    const angle = rotationSourceAngle(el.rotateWith, data, el.rotateSteppedHour);
     const reversible =
       el.rotateWith === 'weekday' || el.rotateWith === 'monthday' || el.rotateWith === 'battery';
     return el.rotateReverse && reversible ? -angle : angle;

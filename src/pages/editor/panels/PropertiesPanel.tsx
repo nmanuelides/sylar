@@ -177,14 +177,14 @@ function ElementProperties({ el }: { el: WatchElement }) {
         <NumberField
           label="Width"
           value={el.width}
-          min={4}
+          min={1}
           onStart={commit}
           onChange={(v) => patch({ width: v })}
         />
         <NumberField
           label="Height"
           value={el.height}
-          min={4}
+          min={1}
           onStart={commit}
           onChange={(v) => patch({ height: v })}
         />
@@ -298,6 +298,13 @@ function ElementProperties({ el }: { el: WatchElement }) {
             onChange={(v) => commitPatch({ rotateReverse: v || undefined })}
           />
         )}
+        {el.rotateWith === 'hour' && (
+          <SwitchField
+            label="Jump hour-to-hour"
+            checked={el.rotateSteppedHour ?? false}
+            onChange={(v) => commitPatch({ rotateSteppedHour: v || undefined })}
+          />
+        )}
         {el.rotateWith && (
           <p className="props__note">
             Rotates continuously around its pivot point (Pivot X/Y above) to track{' '}
@@ -307,7 +314,9 @@ function ElementProperties({ el }: { el: WatchElement }) {
                 ? 'the current day of the month (31 evenly-spaced positions, the 1st at the top — like a printed date ring, it can’t adapt to shorter months)'
                 : el.rotateWith === 'battery'
                   ? 'battery level (0% = 0°, 100% = full turn)'
-                  : `the ${el.rotateWith} hand angle`}
+                  : el.rotateWith === 'hour' && el.rotateSteppedHour
+                    ? 'the current hour, jumping straight to the next position on the hour instead of sweeping'
+                    : `the ${el.rotateWith} hand angle`}
             . “Rotation” above fine-tunes the zero angle.
           </p>
         )}
@@ -484,6 +493,19 @@ function ElementProperties({ el }: { el: WatchElement }) {
             bindingKey={elementBindingKey(el.id, 'accentColor')}
           />
           <SwitchField label="Center cap" checked={el.showCap} onChange={(v) => commitPatch({ showCap: v })} />
+          {el.hand === 'hour' && (
+            <>
+              <SwitchField
+                label="Jump hour-to-hour"
+                checked={el.steppedHour ?? false}
+                onChange={(v) => commitPatch({ steppedHour: v })}
+              />
+              <p className="props__note">
+                Off: sweeps smoothly toward the next hour as minutes pass. On: stays put on the
+                current hour until it jumps to the next one on the hour.
+              </p>
+            </>
+          )}
         </FieldGroup>
       )}
 

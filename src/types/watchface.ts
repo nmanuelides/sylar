@@ -106,6 +106,8 @@ export interface ElementBase {
    * (time hands export as native pointers, which can't reverse).
    */
   rotateReverse?: boolean;
+  /** rotateWith === 'hour' only: jump hour-to-hour instead of sweeping smoothly with the minutes */
+  rotateSteppedHour?: boolean;
   /** Rotation pivot as a fraction of the box (each axis may fall outside 0–1); defaults to the center (0.5, 0.5) */
   pivotX?: number;
   pivotY?: number;
@@ -152,6 +154,8 @@ export interface HandElement extends ElementBase {
   color: string;
   accentColor: string;
   showCap: boolean;
+  /** Hour hand only: jump hour-to-hour instead of sweeping smoothly with the minutes */
+  steppedHour?: boolean;
 }
 
 export type TimeFormat = 'HH:mm' | 'hh:mm' | 'HH:mm:ss' | 'hh:mm:ss';

@@ -1,7 +1,7 @@
 import type { DataSource, HandKind, LiveData, RotationSource, TimeFormat } from '@/types/watchface';
 import { DEFAULT_LANGUAGE, MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/i18n';
 
-export function handAngle(hand: HandKind, d: Date): number {
+export function handAngle(hand: HandKind, d: Date, steppedHour?: boolean): number {
   const s = d.getSeconds();
   const m = d.getMinutes();
   const h = d.getHours() % 12;
@@ -11,14 +11,14 @@ export function handAngle(hand: HandKind, d: Date): number {
     case 'minute':
       return m * 6 + s * 0.1;
     default:
-      return h * 30 + m * 0.5;
+      return steppedHour ? h * 30 : h * 30 + m * 0.5;
   }
 }
 
 /** Angle (Sylar convention: 0 = up, clockwise) for any live rotation source. */
-export function rotationSourceAngle(source: RotationSource, data: LiveData): number {
+export function rotationSourceAngle(source: RotationSource, data: LiveData, steppedHour?: boolean): number {
   if (source === 'hour' || source === 'minute' || source === 'second') {
-    return handAngle(source, data.now);
+    return handAngle(source, data.now, source === 'hour' && steppedHour);
   }
   if (source === 'battery') {
     return (Math.max(0, Math.min(100, data.battery)) / 100) * 360;
