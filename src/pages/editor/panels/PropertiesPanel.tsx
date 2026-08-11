@@ -28,6 +28,7 @@ import {
   TextField,
 } from '@/components/common/PropertyFields';
 import { IconPicker } from '@/components/common/IconPicker';
+import { AssetPicker } from '@/components/common/AssetPicker';
 import { Svg, UI_ICONS } from '@/components/common/Ui';
 import { BevelField, ShadowListField } from './ShadowFields';
 
@@ -164,6 +165,7 @@ function FontFields({
 function ElementProperties({ el }: { el: WatchElement }) {
   const { patch, commitPatch, commit } = useElementPatch(el.id);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const elements = useEditor(selectCurrentElements);
   // Matches the tick-marks renderer's `r * 0.16` base font size (renderers.tsx)
   // so the "Text size" field can show/set the label's actual on-canvas px.
@@ -1079,6 +1081,10 @@ function ElementProperties({ el }: { el: WatchElement }) {
 
       {el.type === 'image' && (
         <FieldGroup title="Image">
+          <button className="btn btn--outline props__wide-btn" onClick={() => setAssetPickerOpen(true)}>
+            <Svg d={UI_ICONS.search} size={13} />
+            Replace image
+          </button>
           <SegmentField
             label="Fit"
             value={el.fit}
@@ -1096,6 +1102,11 @@ function ElementProperties({ el }: { el: WatchElement }) {
               pivot to the dial center.
             </p>
           )}
+          <AssetPicker
+            open={assetPickerOpen}
+            onClose={() => setAssetPickerOpen(false)}
+            onPick={(asset) => commitPatch({ assetId: asset.id, src: asset.src })}
+          />
         </FieldGroup>
       )}
 
