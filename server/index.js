@@ -233,9 +233,11 @@ app.get('/dl/:file', (req, res) => {
   const file = path.basename(req.params.file);
   const p = path.join(ARTIFACTS, file);
   if (!fs.existsSync(p)) return res.status(404).send('expired');
-  res.setHeader('Content-Type', 'application/octet-stream');
-  res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
-  fs.createReadStream(p).pipe(res);
+  // res.download (not a raw pipe) so Content-Length is set and Range
+  // requests get a proper 206 — some phone downloaders require both to
+  // validate/track a download and silently fail otherwise.
+  res.type('application/octet-stream');
+  res.download(p, file);
 });
 
 app.listen(PORT, () => {
