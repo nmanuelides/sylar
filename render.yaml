@@ -1,0 +1,8 @@
+services:
+  - name: sylar-build-server
+    type: web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /api/health

@@ -29,8 +29,14 @@ VITE_BUILD_SERVER_URL=http://YOUR_SERVER:8787
 
 ### Making it phone-reachable
 
-- **Production**: deploy anywhere with HTTPS (Fly.io / Railway / Cloud Run) and set
-  `PUBLIC_URL=https://your-host` — install QRs will use that host.
+- **Production (Render)**: the repo root `render.yaml` blueprint deploys this
+  Dockerfile to Render's free web service tier as-is — no env vars to set.
+  The server auto-detects Render's `RENDER_EXTERNAL_URL` for the install
+  host. Note the free tier sleeps after 15 min idle, so the first build after
+  a lull takes ~30-60s longer while it wakes up.
+- **Production (other hosts)**: deploy anywhere with HTTPS (Fly.io / Railway /
+  Cloud Run) and set `PUBLIC_URL=https://your-host` — install QRs will use
+  that host.
 - **Local development**: use a quick tunnel and restart with `PUBLIC_URL` set:
 
   ```bash
@@ -45,7 +51,7 @@ VITE_BUILD_SERVER_URL=http://YOUR_SERVER:8787
 | ------------ | ------------------ | ------------------------------------------------ |
 | `PORT`       | `8787`             | Listen port                                      |
 | `ZEUS_CMD`   | `zeus`             | zeus CLI command (absolute path if needed)       |
-| `PUBLIC_URL` | request host       | HTTPS base phones use to download packages (QRs) |
+| `PUBLIC_URL` | request host (or `RENDER_EXTERNAL_URL` on Render) | HTTPS base phones use to download packages (QRs) |
 
 ## API
 

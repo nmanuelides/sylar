@@ -201,8 +201,11 @@ app.post('/api/build', async (req, res) => {
     console.log(`[${id}] ${mode} build…`);
     await resolveGoogleFonts(projectDir);
     const zabPath = await runZeus(projectDir);
-    const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`)
-      .replace(/\/$/, '');
+    const base = (
+      process.env.PUBLIC_URL ||
+      process.env.RENDER_EXTERNAL_URL ||
+      `${req.protocol}://${req.get('host')}`
+    ).replace(/\/$/, '');
     if (mode === 'qr') {
       const zpk = extractZpk(zabPath, req.query.res);
       const artifactName = `${id}.zpk`;
