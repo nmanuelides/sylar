@@ -37,6 +37,13 @@ export function parseProjectFile(text: string): WatchfaceProject {
     aod: Array.isArray(candidate.aod) ? candidate.aod : [],
     assets: Array.isArray(candidate.assets) ? candidate.assets : [],
     fonts: Array.isArray(candidate.fonts) ? candidate.fonts : [],
+    theme: Array.isArray(candidate.theme) ? candidate.theme : undefined,
+    themeBindings:
+      candidate.themeBindings && typeof candidate.themeBindings === 'object'
+        ? candidate.themeBindings
+        : undefined,
+    language: candidate.language,
+    stepsGoal: typeof candidate.stepsGoal === 'number' ? candidate.stepsGoal : undefined,
     createdAt: now,
     updatedAt: now,
   };
