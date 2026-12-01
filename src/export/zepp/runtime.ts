@@ -359,6 +359,66 @@ WatchFace({
         return
       }
 
+      if (l.kind === 'rotText') {
+        // Rotated live text: TEXT widgets can't rotate, IMG widgets can. One
+        // IMG per character slot showing a pre-rendered glyph; slots are laid
+        // out along the (unrotated) baseline with the measured advances and
+        // all rotate by the same angle around the element center, so the
+        // string reads exactly like the rotated text in the editor.
+        const slots = []
+        for (let i = 0; i < l.slots; i++) {
+          slots.push(ui.createWidget(ui.widget.IMG, {
+            x: 0, y: 0, w: SPEC.width, h: SPEC.height,
+            pos_x: l.cx, pos_y: l.cy, center_x: l.cx, center_y: l.cy,
+            angle: l.angle, src: l.blank, show_level: level(l.aod),
+          }))
+        }
+        const place = (w, src, px, py) => {
+          try {
+            w.setProperty(ui.prop.MORE, {
+              x: 0, y: 0, w: SPEC.width, h: SPEC.height,
+              pos_x: px, pos_y: py, center_x: l.cx, center_y: l.cy, angle: l.angle, src: src,
+            })
+          } catch (e) {
+            try { w.setProperty(ui.prop.POS_X, px) } catch (e2) { /* ignore */ }
+            try { w.setProperty(ui.prop.POS_Y, py) } catch (e2) { /* ignore */ }
+          }
+          try { w.setProperty(ui.prop.SRC, src) } catch (e) { /* ignore */ }
+        }
+        const update = () => {
+          let str
+          if (l.textKind === 'time') {
+            str = timeText(l)
+          } else {
+            const v = sourceVal(l.source)
+            str = v.text + (l.showUnit && v.unit ? v.unit : '')
+          }
+          const idx = []
+          let total = 0
+          for (let i = 0; i < str.length && idx.length < l.slots; i++) {
+            const k = l.chars.indexOf(str.charAt(i))
+            if (k < 0) continue
+            idx.push(k)
+            total += l.adv[k]
+          }
+          total += l.spacing * Math.max(0, idx.length - 1)
+          let x = l.cx - total / 2
+          const top = Math.round(l.cy - l.h / 2)
+          for (let i = 0; i < l.slots; i++) {
+            if (i < idx.length) {
+              const k = idx[i]
+              place(slots[i], l.files[k], Math.round(x - l.pad), top)
+              x += l.adv[k] + l.spacing
+            } else {
+              place(slots[i], l.blank, l.cx, l.cy)
+            }
+          }
+        }
+        updaters.push(update)
+        if ((l.textKind === 'time' && l.seconds) || l.source === 'second') needSeconds = true
+        return
+      }
+
       if (l.kind === 'textImg') {
         // Bound directly to the OS's own current-weather data type via
         // TEXT_IMG's \`type\`, which the firmware keeps updated itself. No

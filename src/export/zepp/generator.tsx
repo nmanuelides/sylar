@@ -19,7 +19,8 @@ import { ElementRenderer, FONT_HEIGHT_RATIO } from '@/components/watchface/rende
 import { ShadowDefs, effectiveShadows, shadowFilterMargin } from '@/components/watchface/shadows';
 import { resolveElementGradients } from '@/components/watchface/gradientDefs';
 import { decodeGradient, isGradientValue, gradientFallbackColor } from '@/lib/gradient';
-import { dataUrlToBytes, renderNodeToPng, renderGlyphToPng } from './rasterize';
+import { blankPng, dataUrlToBytes, renderGlyphSet, renderNodeToPng, renderGlyphToPng } from './rasterize';
+import { sourceValue } from '@/lib/time';
 import { RUNTIME_TEMPLATE } from './runtime';
 
 export interface ZeppExportResult {
@@ -96,6 +97,24 @@ interface TextImgSpec {
   aod: boolean;
 }
 
+/**
+ * Rotated live text: Zepp OS TEXT widgets can't rotate, so each character is
+ * a pre-rendered glyph PNG in an IMG widget (which can). The runtime picks the
+ * glyph per slot, lays the slots out along the baseline using the measured
+ * advances, and rotates every slot by `angle` around the element center.
+ */
+interface RotTextSpec {
+  textKind: 'time' | 'source';
+  source?: DataSource;
+  showUnit?: boolean;
+  twelve?: boolean;
+  seconds?: boolean;
+  ampm?: boolean;
+  cx: number; cy: number; h: number; angle: number;
+  slots: number; chars: string; files: string[]; adv: number[]; pad: number; spacing: number;
+  blank: string; aod: boolean;
+}
+
 interface WeatherSpec {
   x: number; y: number; dir: string; aod: boolean;
 }
@@ -123,6 +142,7 @@ type LayerSpec =
   | ({ kind: 'bar' } & BarSpec)
   | ({ kind: 'text' } & TextSpec)
   | ({ kind: 'textImg' } & TextImgSpec)
+  | ({ kind: 'rotText' } & RotTextSpec)
   | ({ kind: 'weather' } & WeatherSpec)
   | ({ kind: 'pointer' } & PointerSpec)
   | ({ kind: 'rotator' } & RotatorSpec);
@@ -253,6 +273,68 @@ export async function generateZeppProject(
   // Zepp OS's creation-order-is-z-order stacking matches the layer stack.
   let handIndex = 0;
   let textImgIndex = 0;
+  let rotTextIndex = 0;
+  const rotTextBlank = 'rottext/blank.png';
+  /** Builds the glyph sprites + layer for a rotated number/digitalTime element. */
+  const rotatedTextLayer = async (
+    el: Extract<WatchElement, { type: 'number' | 'digitalTime' }>,
+    aod: boolean,
+  ): Promise<LayerSpec> => {
+    let chars: string;
+    let slots: number;
+    if (el.type === 'digitalTime') {
+      chars = '0123456789:' + (el.showAmPm ? ' AMP' : '');
+      slots = el.format.length + (el.showAmPm ? 3 : 0);
+    } else {
+      const info = sourceValue(el.source, previewData);
+      const unit = el.showUnit ? info.unit : '';
+      let extra = info.value + unit;
+      if (el.source === 'battery' || el.source === 'spo2') extra += '%';
+      if (el.source.startsWith('weather')) extra += '°';
+      if (el.source === 'distance') extra += '.';
+      if (el.source === 'sleepDuration') extra += ':';
+      if (el.source === 'standHours') extra += '/';
+      if (el.source === 'dayName') extra += WEEKDAY_NAMES[language].join('');
+      if (el.source === 'monthName') extra += MONTH_NAMES[language].join('');
+      if (el.source === 'ampm') extra += 'AMP';
+      chars = '0123456789-' + extra;
+      slots = Math.max(8, info.value.length + 2) + unit.length;
+    }
+    chars = [...new Set(chars)].join('');
+    const idx = rotTextIndex++;
+    const fontSize = el.height * FONT_HEIGHT_RATIO;
+    const color = '#' + cssToZeppColor(el.color).toString(16).padStart(6, '0');
+    const stroke =
+      el.strokeColor && (el.strokeWidth ?? 0) > 0
+        ? { color: '#' + cssToZeppColor(el.strokeColor).toString(16).padStart(6, '0'), width: el.strokeWidth! }
+        : undefined;
+    const set = await renderGlyphSet(chars, el.height, el.fontFamily, el.fontWeight, fontSize, color, stroke);
+    const fileNames = set.pngs.map((png, i) => {
+      const name = `rottext/${idx}/${i}.png`;
+      files[`${assetsDir}/${name}`] = png;
+      return name;
+    });
+    files[`${assetsDir}/${rotTextBlank}`] ??= blankPng();
+    return {
+      kind: 'rotText',
+      textKind: el.type === 'digitalTime' ? 'time' : 'source',
+      ...(el.type === 'digitalTime'
+        ? { twelve: el.format.startsWith('hh'), seconds: el.format.endsWith('ss'), ampm: el.showAmPm && el.format.startsWith('hh') }
+        : { source: el.source, showUnit: el.showUnit }),
+      cx: Math.round(el.x),
+      cy: Math.round(el.y),
+      h: Math.round(el.height),
+      angle: ((el.rotation % 360) + 360) % 360,
+      slots,
+      chars,
+      files: fileNames,
+      adv: set.adv,
+      pad: set.pad,
+      spacing: el.letterSpacing ?? 0,
+      blank: rotTextBlank,
+      aod,
+    };
+  };
   let weatherIndex = 0;
   const googleFonts = new Map<string, GoogleFontNeed>();
   const resolveFont = (family: string, weight = 400): string | undefined => {
@@ -420,6 +502,12 @@ export async function generateZeppProject(
         continue;
       }
 
+      if (el.type === 'digitalTime' && el.rotation % 360 !== 0) {
+        await flushSegment(segIndex === 0);
+        layers.push(await rotatedTextLayer(el, aod));
+        continue;
+      }
+
       if (el.type === 'digitalTime') {
         await flushSegment(segIndex === 0);
         const size = Math.round(el.height * FONT_HEIGHT_RATIO);
@@ -438,9 +526,6 @@ export async function generateZeppProject(
           ampm: el.showAmPm && el.format.startsWith('hh'),
           aod,
         });
-        if (el.rotation !== 0) {
-          warnings.push(`"${el.name}" rotation is ignored — Zepp OS text widgets can't rotate.`);
-        }
         continue;
       }
 
@@ -482,6 +567,12 @@ export async function generateZeppProject(
         continue;
       }
 
+      if (el.type === 'number' && el.rotation % 360 !== 0) {
+        await flushSegment(segIndex === 0);
+        layers.push(await rotatedTextLayer(el, aod));
+        continue;
+      }
+
       if (el.type === 'number') {
         await flushSegment(segIndex === 0);
         layers.push({
@@ -498,9 +589,6 @@ export async function generateZeppProject(
           showUnit: el.showUnit,
           aod,
         });
-        if (el.rotation !== 0) {
-          warnings.push(`"${el.name}" rotation is ignored — Zepp OS text widgets can't rotate.`);
-        }
         continue;
       }
 

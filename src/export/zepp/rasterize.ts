@@ -76,6 +76,69 @@ export async function renderGlyphToPng(
   return dataUrlToBytes(canvas.toDataURL('image/png'));
 }
 
+export interface GlyphSet {
+  /** PNG per character, same order as the input string */
+  pngs: Uint8Array[];
+  /** Horizontal advance of each character (px) — used to lay glyphs out like real text */
+  adv: number[];
+  /** Transparent margin left of the glyph origin inside each PNG (overhang room) */
+  pad: number;
+}
+
+/**
+ * Renders one unrotated PNG per character, each exactly `height` tall with the
+ * glyph's advance measured, so the watch runtime can lay the characters out
+ * with proportional spacing and rotate them as a group (rotated live text —
+ * Zepp OS TEXT widgets can't rotate, but IMG widgets can).
+ */
+export async function renderGlyphSet(
+  chars: string,
+  height: number,
+  fontFamily: string,
+  fontWeight: number,
+  fontSize: number,
+  color: string,
+  stroke?: { color: string; width: number },
+): Promise<GlyphSet> {
+  await document.fonts.load(`${fontWeight} 10px "${fontFamily}"`, chars).catch(() => {});
+  const font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  const pad = Math.ceil(fontSize * 0.15 + (stroke?.width ?? 0));
+  const h = Math.max(1, Math.round(height));
+  const pngs: Uint8Array[] = [];
+  const adv: number[] = [];
+  for (const ch of chars) {
+    const measure = document.createElement('canvas').getContext('2d')!;
+    measure.font = font;
+    const a = measure.measureText(ch).width;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.ceil(a + pad * 2));
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.font = font;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    if (stroke && stroke.width > 0) {
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.width;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(ch, pad, h / 2);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(ch, pad, h / 2);
+    pngs.push(dataUrlToBytes(canvas.toDataURL('image/png')));
+    adv.push(Math.round(a * 100) / 100);
+  }
+  return { pngs, adv, pad };
+}
+
+/** 1×1 fully transparent PNG — the "empty slot" image for rotated text. */
+export function blankPng(): Uint8Array {
+  const c = document.createElement('canvas');
+  c.width = 1;
+  c.height = 1;
+  return dataUrlToBytes(c.toDataURL('image/png'));
+}
+
 /**
  * Renders a React node offscreen and rasterizes it to PNG bytes at exactly
  * width × height. Used to bake watchface layers into device-resolution assets.
