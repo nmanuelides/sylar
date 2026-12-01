@@ -158,6 +158,25 @@ export function MockDataModal() {
             />
           </FieldGroup>
 
+          <FieldGroup title="Sun">
+            <NumberField
+              label="Sunrise"
+              value={values.sunriseMinutes}
+              min={0}
+              max={1439}
+              suffix="min"
+              onChange={(v) => setValue('sunriseMinutes', v)}
+            />
+            <NumberField
+              label="Sunset"
+              value={values.sunsetMinutes}
+              min={0}
+              max={1439}
+              suffix="min"
+              onChange={(v) => setValue('sunsetMinutes', v)}
+            />
+          </FieldGroup>
+
           <FieldGroup title="Weather">
             <SelectField
               label="Condition"

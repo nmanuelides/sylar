@@ -118,6 +118,16 @@ export function sourceValue(source: DataSource, data: LiveData): SourceValue {
     }
     case 'floors':
       return { value: String(data.floors), unit: ' FL', label: 'FLOORS', fraction: data.floors / 20 };
+    case 'sunrise':
+      return {
+        value: `${pad(Math.floor(data.sunriseMinutes / 60))}:${pad(data.sunriseMinutes % 60)}`,
+        unit: '', label: 'SUNRISE', fraction: data.sunriseMinutes / 1440,
+      };
+    case 'sunset':
+      return {
+        value: `${pad(Math.floor(data.sunsetMinutes / 60))}:${pad(data.sunsetMinutes % 60)}`,
+        unit: '', label: 'SUNSET', fraction: data.sunsetMinutes / 1440,
+      };
   }
 }
 
@@ -150,4 +160,6 @@ export const DATA_SOURCES: { value: DataSource; label: string }[] = [
   { value: 'sleepScore', label: 'Sleep score' },
   { value: 'sleepDuration', label: 'Sleep duration' },
   { value: 'floors', label: 'Floors climbed' },
+  { value: 'sunrise', label: 'Sunrise time' },
+  { value: 'sunset', label: 'Sunset time' },
 ];

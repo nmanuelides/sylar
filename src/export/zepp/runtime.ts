@@ -111,7 +111,13 @@ function weatherInfo() {
       }
       cur = Math.round(cur)
     }
+    // Sunrise/sunset ride along in the forecast's tideData (per day:
+    // { sunrise: { hour, minute }, sunset: { hour, minute } }).
+    const tide = f.tideData && (f.tideData.data || f.tideData)
+    const tideToday = Array.isArray(tide) ? tide[0] : null
     return {
+      sunrise: tideToday && tideToday.sunrise,
+      sunset: tideToday && tideToday.sunset,
       cur: cur != null ? cur : max,
       min,
       max,
@@ -239,6 +245,13 @@ function sourceVal(source) {
       case 'floors': {
         const v = num(tryCall(sensor('FloorsClimbed') || sensor('Floor'), ['getCurrent']))
         return { text: v == null ? '--' : '' + v, frac: (v || 0) / 20, unit: ' FL' }
+      }
+      case 'sunrise': case 'sunset': {
+        const t = weatherInfo()[source]
+        const h = t ? num(t.hour) : null
+        const m = t ? num(t.minute) : null
+        if (h == null || m == null) return { text: '--:--', frac: 0, unit: '' }
+        return { text: pad(h) + ':' + pad(m), frac: (h * 60 + m) / 1440, unit: '' }
       }
       case 'humidity': case 'uvIndex':
         return { text: '--', frac: 0, unit: '' }

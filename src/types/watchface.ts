@@ -42,7 +42,9 @@ export type DataSource =
   | 'sleepScore'
   | 'sleepDuration'
   | 'floors'
-  | 'stepsGoal';
+  | 'stepsGoal'
+  | 'sunrise'
+  | 'sunset';
 
 export type HandKind = 'hour' | 'minute' | 'second';
 export type HandStyle = 'classic' | 'sword' | 'thin';
@@ -443,6 +445,9 @@ export interface LiveData {
   /** Total sleep in minutes */
   sleepMinutes: number;
   floors: number;
+  /** Today's sunrise / sunset, minutes after midnight */
+  sunriseMinutes: number;
+  sunsetMinutes: number;
   /** Language for dayName/monthName lookups. Undefined = English. */
   language?: Language;
   /** Daily step target (project.stepsGoal). Undefined = 10000. */

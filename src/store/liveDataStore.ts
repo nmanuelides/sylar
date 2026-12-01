@@ -22,6 +22,8 @@ export const PREVIEW_DATA: LiveData = {
   sleepScore: 82,
   sleepMinutes: 452,
   floors: 12,
+  sunriseMinutes: 6 * 60 + 42,
+  sunsetMinutes: 19 * 60 + 58,
 };
 
 export const useLiveData = create<LiveData>(() => ({
