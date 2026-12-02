@@ -14,6 +14,7 @@ import { WEATHER_CONDITIONS } from '@/data/icons';
 import { DATA_SOURCES } from '@/lib/time';
 import { hasPartialShadowSupport, supportsBevel, supportsShadow } from '@/lib/elementClassification';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@/lib/i18n';
+import { VARIANT_PRESETS, type ColorVariant } from '@/lib/colorVariants';
 import { FONT_HEIGHT_RATIO } from '@/components/watchface/renderers';
 import {
   ColorField,
@@ -1286,6 +1287,10 @@ function CanvasProperties() {
   const setDevice = useEditor((s) => s.setDevice);
   const setLanguage = useEditor((s) => s.setLanguage);
   const setStepsGoal = useEditor((s) => s.setStepsGoal);
+  const setColorVariants = useEditor((s) => s.setColorVariants);
+  const setColorVariantBaseName = useEditor((s) => s.setColorVariantBaseName);
+  const previewVariantId = useEditor((s) => s.previewVariantId);
+  const setPreviewVariant = useEditor((s) => s.setPreviewVariant);
   const setBackground = useEditor((s) => s.setBackground);
   const copyNormalToAod = useEditor((s) => s.copyNormalToAod);
   const commit = useEditor((s) => s.commit);
@@ -1333,6 +1338,81 @@ function CanvasProperties() {
         />
       </FieldGroup>
       <ThemePanel />
+      {device.brand === 'garmin' && (
+        <FieldGroup title="Color variants">
+          <TextField
+            label="Design colors name"
+            value={project.colorVariantBaseName ?? ''}
+            onStart={commit}
+            onChange={(v) => setColorVariantBaseName(v.trim() ? v : undefined)}
+          />
+          {VARIANT_PRESETS.map((preset) => {
+            const on = project.colorVariants?.some((v) => v.id === preset.id) ?? false;
+            return (
+              <SwitchField
+                key={preset.id}
+                label={preset.name}
+                checked={on}
+                onChange={(checked) => {
+                  commit();
+                  const list = project.colorVariants ?? [];
+                  setColorVariants(checked ? [...list, { ...preset }] : list.filter((v) => v.id !== preset.id));
+                  setPreviewVariant(checked ? preset.id : null);
+                }}
+              />
+            );
+          })}
+          {(project.colorVariants ?? []).map((v) => {
+            const update = (p: Partial<ColorVariant>) => {
+              setColorVariants((project.colorVariants ?? []).map((x) => (x.id === v.id ? { ...x, ...p } : x)));
+              setPreviewVariant(v.id);
+            };
+            return (
+              <div key={v.id} className="props__variant">
+                <TextField label="Name" value={v.name} onStart={commit} onChange={(name) => update({ name })} />
+                <NumberField label="Hue" value={v.hue} min={-180} max={360} step={1} suffix="°" onStart={commit} onChange={(hue) => update({ hue })} />
+                <NumberField label="Saturation" value={v.saturate} min={0} max={3} step={0.05} onStart={commit} onChange={(saturate) => update({ saturate })} />
+                <NumberField label="Brightness" value={v.brightness} min={0.3} max={2} step={0.05} onStart={commit} onChange={(brightness) => update({ brightness })} />
+                <button
+                  className="btn btn--outline props__wide-btn"
+                  onClick={() => {
+                    commit();
+                    setColorVariants((project.colorVariants ?? []).filter((x) => x.id !== v.id));
+                  }}
+                >
+                  Remove “{v.name}”
+                </button>
+              </div>
+            );
+          })}
+          <button
+            className="btn btn--outline props__wide-btn"
+            onClick={() => {
+              commit();
+              const id = `custom-${Date.now().toString(36)}`;
+              setColorVariants([...(project.colorVariants ?? []), { id, name: 'Custom', hue: 0, saturate: 1, brightness: 1 }]);
+              setPreviewVariant(id);
+            }}
+          >
+            <Svg d={UI_ICONS.plus} size={13} />
+            Add custom variant
+          </button>
+          <SelectField
+            label="Preview"
+            value={previewVariantId ?? ''}
+            options={[
+              { value: '', label: project.colorVariantBaseName || 'Original' },
+              ...(project.colorVariants ?? []).map((v) => ({ value: v.id, label: v.name })),
+            ]}
+            onChange={(v) => setPreviewVariant(v || null)}
+          />
+          <p className="props__note">
+            The wearer picks one in the watch face settings (on the watch or the Connect IQ app). Each
+            variant re-tints every image, so it works best on single-metal designs. More variants make
+            the watch face file bigger.
+          </p>
+        </FieldGroup>
+      )}
       {mode === 'aod' && (
         <FieldGroup title="AOD tools">
           <button className="btn btn--outline props__wide-btn" onClick={copyNormalToAod}>

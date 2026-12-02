@@ -74,27 +74,30 @@ export function collectSlots(elements: WatchElement[], warnings: string[]): Map<
 const xml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** resources/settings/*.xml plus the strings they reference. */
-export function settingsResources(slots: Slot[]) {
-  const properties = `<properties>
-${slots.map((s) => `    <property id="${s.key}" type="number">${s.def}</property>`).join('\n')}
-</properties>
-`;
-  const settings = `<settings>
-${slots
-  .map(
-    (s) => `    <setting propertyKey="@Properties.${s.key}" title="@Strings.${s.key}_title">
+/** resources/settings/*.xml plus the strings they reference (slots + color theme). */
+export function settingsResources(slots: Slot[], themeNames: string[] = []) {
+  const hasThemes = themeNames.length > 1;
+  const props = [
+    ...(hasThemes ? ['    <property id="theme" type="number">0</property>'] : []),
+    ...slots.map((s) => `    <property id="${s.key}" type="number">${s.def}</property>`),
+  ];
+  const list = (key: string, title: string, entries: string[]) => `    <setting propertyKey="@Properties.${key}" title="@Strings.${title}">
         <settingConfig type="list">
-${SLOT_OPTIONS.map((o, i) => `            <listEntry value="${i}">@Strings.slot_opt_${i}</listEntry>`).join('\n')}
+${entries.map((e, i) => `            <listEntry value="${i}">@Strings.${e}</listEntry>`).join('\n')}
         </settingConfig>
-    </setting>`,
-  )
-  .join('\n')}
-</settings>
-`;
+    </setting>`;
+  const settingsList = [
+    ...(hasThemes ? [list('theme', 'theme_title', themeNames.map((_, i) => `theme_opt_${i}`))] : []),
+    ...slots.map((s) => list(s.key, `${s.key}_title`, SLOT_OPTIONS.map((_, i) => `slot_opt_${i}`))),
+  ];
+  const properties = `<properties>\n${props.join('\n')}\n</properties>\n`;
+  const settings = `<settings>\n${settingsList.join('\n')}\n</settings>\n`;
   const strings = [
+    ...(hasThemes
+      ? ['    <string id="theme_title">Color</string>', ...themeNames.map((n, i) => `    <string id="theme_opt_${i}">${xml(n)}</string>`)]
+      : []),
     ...slots.map((s) => `    <string id="${s.key}_title">${xml(s.name)} complication</string>`),
-    ...SLOT_OPTIONS.map((o, i) => `    <string id="slot_opt_${i}">${xml(o.label)}</string>`),
+    ...(slots.length ? SLOT_OPTIONS.map((o, i) => `    <string id="slot_opt_${i}">${xml(o.label)}</string>`) : []),
   ];
   return { properties, settings, strings };
 }

@@ -12,7 +12,8 @@ import { WatchfaceSVG } from '@/components/watchface/WatchfaceSVG';
 import { ElementRenderer, FONT_HEIGHT_RATIO } from '@/components/watchface/renderers';
 import { ShadowDefs, effectiveShadows, shadowFilterMargin } from '@/components/watchface/shadows';
 import { resolveElementGradients } from '@/components/watchface/gradientDefs';
-import { renderGlyphSet, renderNodeToPng } from '@/export/zepp/rasterize';
+import { cropTransparent, filterPng, renderGlyphSet, renderNodeToPng } from '@/export/zepp/rasterize';
+import { cssFilterOf, filterColor } from '@/lib/colorVariants';
 import {
   complicationSource,
   cssToZeppColor,
@@ -204,7 +205,9 @@ export async function generateGarminProject(
         device.width,
         device.height,
       );
-      layers.push({ k: 'bg', b: addBitmap(`bg${bgIndex++}`, png) });
+      // overlay segments are mostly transparent: keep only their content box
+      const cut = first ? { png, x: 0, y: 0 } : await cropTransparent(png);
+      layers.push({ k: 'bg', b: addBitmap(`bg${bgIndex++}`, cut.png), x: cut.x, y: cut.y });
       first = false;
       segment = [];
     };
@@ -500,6 +503,33 @@ export async function generateGarminProject(
   );
   addBitmap('LauncherIcon', icon);
 
+  /* ----------------------------- color variants ---------------------------- */
+  // Every bitmap is re-tinted once per variant; natively drawn colors (arcs,
+  // bars) become one color per variant. The watch picks by the "theme" setting.
+  const variants = project.colorVariants ?? [];
+  const themeNames = [project.colorVariantBaseName?.trim() || 'Original', ...variants.map((v) => v.name)];
+  const variantMap: string[] = [];
+  if (variants.length) {
+    const base = bitmaps.filter((b) => b.id !== 'LauncherIcon');
+    for (const [n, b] of base.entries()) {
+      onProgress(`Tinting color variants (${n + 1}/${base.length})`);
+      const src = files[`resources/drawables/${b.file}`];
+      const ids: string[] = [];
+      for (const [k, v] of variants.entries()) {
+        const id = `${b.id}_v${k + 1}`;
+        addBitmap(id, await filterPng(src, cssFilterOf(v)));
+        ids.push(`Rez.Drawables.${id}`);
+      }
+      variantMap.push(`Rez.Drawables.${b.id} => [${ids.join(', ')}]`);
+    }
+    for (const l of [...normalLayers, ...aodLayers] as Record<string, McValue>[]) {
+      if ((l.k === 'arc' || l.k === 'bar') && typeof l.c === 'number') {
+        const c = l.c;
+        l.c = [c, ...variants.map((v) => filterColor(c, v))];
+      }
+    }
+  }
+
   onProgress('Generating code');
   const specMc = `import Toybox.Lang;
 
@@ -516,6 +546,16 @@ module SylarSpec {
     }
 
     const OPTION_COUNT = ${SLOT_OPTIONS.length};
+    const THEME_COUNT = ${themeNames.length};
+
+    function themeNames() {
+        return ${mc(themeNames)};
+    }
+
+    // base bitmap -> its color-variant bitmaps
+    function variants() {
+        return {${variantMap.length ? '\n            ' + variantMap.join(',\n            ') + '\n        ' : ''}};
+    }
 
     // configurable complication slots: [propertyKey, title, default option]
     function slots() {
@@ -566,12 +606,12 @@ module SylarSpec {
 ${bitmaps.map((b) => `    <bitmap id="${b.id}" filename="${b.file}"/>`).join('\n')}
 </drawables>
 `;
-  const slotRes = settingsResources([...slots.values()]);
+  const slotRes = settingsResources([...slots.values()], themeNames);
   const stringsXml = `<strings>
     <string id="AppName">${xmlEscape(project.name)}</string>
-${slots.size ? slotRes.strings.join('\n') + '\n' : ''}</strings>
+${slotRes.strings.length ? slotRes.strings.join('\n') + '\n' : ''}</strings>
 `;
-  if (slots.size) {
+  if (slots.size || themeNames.length > 1) {
     files['resources/settings/properties.xml'] = strToU8(slotRes.properties);
     files['resources/settings/settings.xml'] = strToU8(slotRes.settings);
   }

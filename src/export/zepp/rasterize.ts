@@ -171,3 +171,51 @@ export async function renderNodeToPng(
     host.remove();
   }
 }
+
+async function toCanvas(bytes: Uint8Array): Promise<HTMLCanvasElement> {
+  const bmp = await createImageBitmap(new Blob([bytes as unknown as BlobPart], { type: 'image/png' }));
+  const c = document.createElement('canvas');
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext('2d')!.drawImage(bmp, 0, 0);
+  bmp.close();
+  return c;
+}
+
+/** Re-renders a PNG through a CSS filter string (e.g. hue-rotate/saturate), keeping alpha. */
+export async function filterPng(bytes: Uint8Array, filter: string): Promise<Uint8Array> {
+  const bmp = await createImageBitmap(new Blob([bytes as unknown as BlobPart], { type: 'image/png' }));
+  const c = document.createElement('canvas');
+  c.width = bmp.width;
+  c.height = bmp.height;
+  const ctx = c.getContext('2d')!;
+  ctx.filter = filter;
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  return dataUrlToBytes(c.toDataURL('image/png'));
+}
+
+/** Crops fully transparent margins; returns the offset of the kept box. */
+export async function cropTransparent(bytes: Uint8Array): Promise<{ png: Uint8Array; x: number; y: number }> {
+  const c = await toCanvas(bytes);
+  const { width: w, height: h } = c;
+  const data = c.getContext('2d')!.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > 0) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return { png: blankPng(), x: 0, y: 0 };
+  if (x0 === 0 && y0 === 0 && x1 === w - 1 && y1 === h - 1) return { png: bytes, x: 0, y: 0 };
+  const out = document.createElement('canvas');
+  out.width = x1 - x0 + 1;
+  out.height = y1 - y0 + 1;
+  out.getContext('2d')!.drawImage(c, -x0, -y0);
+  return { png: dataUrlToBytes(out.toDataURL('image/png')), x: x0, y: y0 };
+}

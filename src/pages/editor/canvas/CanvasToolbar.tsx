@@ -19,6 +19,9 @@ export function CanvasToolbar({ onFit }: { onFit: () => void }) {
   const leftPanelOpen = useEditor((s) => s.leftPanelOpen);
   const rightPanelOpen = useEditor((s) => s.rightPanelOpen);
   const device = getDevice(project.deviceId);
+  const previewVariantId = useEditor((s) => s.previewVariantId);
+  const setPreviewVariant = useEditor((s) => s.setPreviewVariant);
+  const variants = device.brand === 'garmin' ? project.colorVariants ?? [] : [];
 
   return (
     <div className="canvas-toolbar">
@@ -56,6 +59,21 @@ export function CanvasToolbar({ onFit }: { onFit: () => void }) {
           <Svg d={UI_ICONS.moon} size={13} />
           <Switch checked={mode === 'aod'} onChange={(v) => setMode(v ? 'aod' : 'normal')} label="AOD" />
         </span>
+        {variants.length > 0 && (
+          <select
+            className="canvas-toolbar__device"
+            value={previewVariantId ?? ''}
+            onChange={(e) => setPreviewVariant(e.target.value || null)}
+            title="Preview color variant"
+          >
+            <option value="">{project.colorVariantBaseName || 'Original'}</option>
+            {variants.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="canvas-toolbar__group canvas-toolbar__group--right">

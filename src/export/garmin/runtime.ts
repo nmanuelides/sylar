@@ -27,7 +27,7 @@ class SylarApp extends Application.AppBase {
 
     // On-watch settings (long-press the face -> Customize / Settings)
     function getSettingsView() {
-        if (SylarSpec.slots().size() == 0) {
+        if (SylarSpec.slots().size() == 0 && SylarSpec.THEME_COUNT < 2) {
             return null;
         }
         return [SylarSlots.menu(), new SylarSlotMenuDelegate()];
@@ -64,6 +64,8 @@ class SylarView extends WatchUi.WatchFace {
     var wxLoaded = false;
     var options;
     var slotIdx = {};
+    var variants;
+    var theme = 0;
 
     // Garmin Weather.CONDITION_* (0..53) -> Sylar condition index
     // (0 sunny, 1 partly, 2 cloudy, 3 rain, 4 showers, 5 storm, 6 snow,
@@ -78,6 +80,7 @@ class SylarView extends WatchUi.WatchFace {
         WatchFace.initialize();
         normalLayers = SylarSpec.layers();
         options = SylarSpec.options();
+        variants = SylarSpec.variants();
         aodLayers = SylarSpec.aodLayers();
         week = SylarSpec.week();
         months = SylarSpec.months();
@@ -94,6 +97,12 @@ class SylarView extends WatchUi.WatchFace {
     }
 
     function bmp(id) {
+        if (theme > 0) {
+            var alt = variants.get(id);
+            if (alt != null) {
+                id = alt[theme - 1];
+            }
+        }
         var b = cache.get(id);
         if (b == null) {
             b = WatchUi.loadResource(id);
@@ -117,6 +126,11 @@ class SylarView extends WatchUi.WatchFace {
         greg = Gregorian.info(Time.now(), Time.FORMAT_SHORT);
         wxLoaded = false;
         slotIdx = {};
+        var t = SylarSlots.current("theme");
+        if (t != theme) {
+            theme = t;
+            cache = {};
+        }
         wx = null;
 
         var list = normalLayers;
@@ -135,7 +149,7 @@ class SylarView extends WatchUi.WatchFace {
     function drawLayer(dc, l) {
         var k = l["k"];
         if (k.equals("bg")) {
-            dc.drawBitmap(0, 0, bmp(l["b"]));
+            dc.drawBitmap(l["x"] == null ? 0 : l["x"], l["y"] == null ? 0 : l["y"], bmp(l["b"]));
         } else if (k.equals("text")) {
             drawText(dc, l);
         } else if (k.equals("arc")) {
@@ -156,6 +170,14 @@ class SylarView extends WatchUi.WatchFace {
 
     function canTransform(dc) {
         return (dc has :drawBitmap2) && (Graphics has :AffineTransform);
+    }
+
+    // a native color, or one per color theme
+    function col(c) {
+        if (c instanceof Lang.Array) {
+            return c[theme < c.size() ? theme : 0];
+        }
+        return c;
     }
 
     function slotIndex(key) {
@@ -282,7 +304,7 @@ class SylarView extends WatchUi.WatchFace {
         var cx = l["cx"];
         var cy = l["cy"];
         var r = l["r"];
-        dc.setColor(l["c"], Graphics.COLOR_TRANSPARENT);
+        dc.setColor(col(l["c"]), Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(l["w"]);
         if (sweep >= 359.5) {
             dc.drawCircle(cx, cy, r);
@@ -302,7 +324,7 @@ class SylarView extends WatchUi.WatchFace {
         var w = l["w"];
         var h = l["h"];
         var gap = l["gap"];
-        dc.setColor(l["c"], Graphics.COLOR_TRANSPARENT);
+        dc.setColor(col(l["c"]), Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < n; i++) {
             var sf = f * n - i;
             if (sf <= 0) {
@@ -615,7 +637,22 @@ import Toybox.WatchUi;
 // Configurable complication slots: stored as Application properties
 // (also editable from the Connect IQ app via resources/settings).
 module SylarSlots {
+    function isTheme(key) {
+        return key.equals("theme");
+    }
+
+    function count(key) {
+        return isTheme(key) ? SylarSpec.THEME_COUNT : SylarSpec.OPTION_COUNT;
+    }
+
+    function labels(key) {
+        return isTheme(key) ? SylarSpec.themeNames() : SylarSpec.optionLabels();
+    }
+
     function defaultFor(key) {
+        if (isTheme(key)) {
+            return 0;
+        }
         var slots = SylarSpec.slots();
         for (var i = 0; i < slots.size(); i++) {
             if (slots[i][0].equals(key)) {
@@ -632,7 +669,7 @@ module SylarSlots {
         } catch (e) {
             v = null;
         }
-        if (v == null || !(v instanceof Lang.Number) || v < 0 || v >= SylarSpec.OPTION_COUNT) {
+        if (v == null || !(v instanceof Lang.Number) || v < 0 || v >= count(key)) {
             return defaultFor(key);
         }
         return v;
@@ -641,7 +678,10 @@ module SylarSlots {
     function menu() {
         var labels = SylarSpec.optionLabels();
         var slots = SylarSpec.slots();
-        var m = new WatchUi.Menu2({:title => "Complications"});
+        var m = new WatchUi.Menu2({:title => "Watch face"});
+        if (SylarSpec.THEME_COUNT > 1) {
+            m.addItem(new WatchUi.MenuItem("Color", SylarSpec.themeNames()[current("theme")], "theme", {}));
+        }
         for (var i = 0; i < slots.size(); i++) {
             m.addItem(new WatchUi.MenuItem(slots[i][1], labels[current(slots[i][0])], slots[i][0], {}));
         }
@@ -656,7 +696,7 @@ class SylarSlotMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item) {
         var key = item.getId();
-        var labels = SylarSpec.optionLabels();
+        var labels = SylarSlots.labels(key);
         var cur = SylarSlots.current(key);
         var sub = new WatchUi.Menu2({:title => item.getLabel()});
         for (var i = 0; i < labels.size(); i++) {
@@ -679,7 +719,7 @@ class SylarOptionDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item) {
         var idx = item.getId();
         Application.Properties.setValue(key, idx);
-        parent.setSubLabel(SylarSpec.optionLabels()[idx]);
+        parent.setSubLabel(SylarSlots.labels(key)[idx]);
         WatchUi.requestUpdate();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }

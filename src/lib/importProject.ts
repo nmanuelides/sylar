@@ -44,6 +44,9 @@ export function parseProjectFile(text: string): WatchfaceProject {
         : undefined,
     language: candidate.language,
     stepsGoal: typeof candidate.stepsGoal === 'number' ? candidate.stepsGoal : undefined,
+    colorVariants: Array.isArray(candidate.colorVariants) ? candidate.colorVariants : undefined,
+    colorVariantBaseName:
+      typeof candidate.colorVariantBaseName === 'string' ? candidate.colorVariantBaseName : undefined,
     createdAt: now,
     updatedAt: now,
   };

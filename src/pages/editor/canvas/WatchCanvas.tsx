@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react';
 import type { WatchElement } from '@/types/watchface';
 import { getDevice } from '@/data/devices';
+import { cssFilterOf } from '@/lib/colorVariants';
 import { getLibraryItem } from '@/data/library';
 import {
   selectBackground,
@@ -39,6 +40,8 @@ export function WatchCanvas() {
   const liveData = useEffectiveLiveData();
   const data = { ...liveData, language: project.language, stepsGoal: project.stepsGoal };
   const device = getDevice(project.deviceId);
+  const previewVariantId = useEditor((s) => s.previewVariantId);
+  const previewVariant = project.colorVariants?.find((v) => v.id === previewVariantId);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const toCanvas = (clientX: number, clientY: number) => {
@@ -112,7 +115,11 @@ export function WatchCanvas() {
     <div
       ref={wrapRef}
       className="watch-canvas"
-      style={{ width: device.width * zoom, height: device.height * zoom }}
+      style={{
+        width: device.width * zoom,
+        height: device.height * zoom,
+        filter: previewVariant ? cssFilterOf(previewVariant) : undefined,
+      }}
       onDragOver={(e) => {
         if (
           e.dataTransfer.types.includes('application/x-sylar-item') ||

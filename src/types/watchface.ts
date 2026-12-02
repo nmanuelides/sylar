@@ -1,4 +1,5 @@
 import type { Language } from '@/lib/i18n';
+import type { ColorVariant } from '@/lib/colorVariants';
 
 export type DeviceShape = 'round' | 'rect';
 
@@ -431,6 +432,10 @@ export interface WatchfaceProject {
   language?: Language;
   /** Daily step target used for step-progress fractions and the "stepsGoal" data source. Undefined = 10000. */
   stepsGoal?: number;
+  /** Garmin only: extra color variants the wearer can pick in settings (the design itself is variant 0) */
+  colorVariants?: ColorVariant[];
+  /** Garmin only: settings name of the design's own colors (default "Original") */
+  colorVariantBaseName?: string;
   createdAt: string;
   updatedAt: string;
 }

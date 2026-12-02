@@ -1,3 +1,4 @@
+import type { ColorVariant } from '@/lib/colorVariants';
 import { create } from 'zustand';
 import type {
   AssetItem,
@@ -113,6 +114,11 @@ interface EditorStore {
   setDevice: (deviceId: string) => void;
   setLanguage: (language: Language | undefined) => void;
   setStepsGoal: (goal: number | undefined) => void;
+  setColorVariants: (variants: ColorVariant[] | undefined) => void;
+  setColorVariantBaseName: (name: string | undefined) => void;
+  /** Editor-only: color variant previewed on the canvas (not saved) */
+  previewVariantId: string | null;
+  setPreviewVariant: (id: string | null) => void;
   setBackground: (color: string) => void;
   setMode: (mode: EditorMode) => void;
   setZoom: (zoom: number) => void;
@@ -196,6 +202,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
   mockDataOpen: false,
   leftPanelOpen: true,
   rightPanelOpen: true,
+  previewVariantId: null,
 
   setProject: (p) =>
     set({
@@ -223,6 +230,15 @@ export const useEditor = create<EditorStore>((set, get) => ({
     set((s) => ({ project: { ...s.project, language }, dirty: true })),
   setStepsGoal: (stepsGoal) =>
     set((s) => ({ project: { ...s.project, stepsGoal }, dirty: true })),
+  setColorVariants: (colorVariants) =>
+    set((s) => ({
+      project: { ...s.project, colorVariants: colorVariants?.length ? colorVariants : undefined },
+      dirty: true,
+      previewVariantId: colorVariants?.some((v) => v.id === s.previewVariantId) ? s.previewVariantId : null,
+    })),
+  setColorVariantBaseName: (colorVariantBaseName) =>
+    set((s) => ({ project: { ...s.project, colorVariantBaseName }, dirty: true })),
+  setPreviewVariant: (previewVariantId) => set({ previewVariantId }),
   setBackground: (color) =>
     set((s) => ({
       project:
