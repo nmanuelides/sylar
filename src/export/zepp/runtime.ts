@@ -284,6 +284,19 @@ WatchFace({
         return
       }
 
+      if (l.kind === 'arc' && l.dataType && ui.data_type && ui.data_type[l.dataType] != null) {
+        // Firmware-bound level (humidity / UV have no JS sensor): never touch it after creation.
+        ui.createWidget(ui.widget.ARC_PROGRESS, {
+          center_x: l.cx, center_y: l.cy, radius: l.r,
+          start_angle: l.start, end_angle: l.end,
+          line_width: l.width, color: l.color,
+          corner_flag: l.rounded ? 1 : 0,
+          type: ui.data_type[l.dataType],
+          show_level: level(l.aod),
+        })
+        return
+      }
+
       if (l.kind === 'arc') {
         const w = ui.createWidget(ui.widget.ARC_PROGRESS, {
           center_x: l.cx, center_y: l.cy, radius: l.r,
@@ -438,17 +451,20 @@ WatchFace({
         // updater on purpose: setting \`text\` on a TEXT_IMG disables its
         // \`type\` binding entirely, so this widget must never be touched
         // again after creation.
-        ui.createWidget(ui.widget.TEXT_IMG, {
+        const tcfg = {
           x: l.x, y: l.y, w: l.w, h: l.h,
           align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V,
           font_array: l.fontArray,
           negative_image: l.negImage,
           h_space: l.hSpace,
-          unit_en: l.unitEn, unit_sc: l.unitEn, unit_tc: l.unitEn,
-          imperial_unit_en: l.imperialUnitEn, imperial_unit_sc: l.imperialUnitEn, imperial_unit_tc: l.imperialUnitEn,
-          type: ui.data_type && ui.data_type.WEATHER_CURRENT,
+          type: ui.data_type && ui.data_type[l.dataType || 'WEATHER_CURRENT'],
           show_level: level(l.aod),
-        })
+        }
+        if (l.unitEn) {
+          tcfg.unit_en = l.unitEn; tcfg.unit_sc = l.unitEn; tcfg.unit_tc = l.unitEn
+          tcfg.imperial_unit_en = l.imperialUnitEn; tcfg.imperial_unit_sc = l.imperialUnitEn; tcfg.imperial_unit_tc = l.imperialUnitEn
+        }
+        ui.createWidget(ui.widget.TEXT_IMG, tcfg)
         return
       }
 

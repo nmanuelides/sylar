@@ -80,6 +80,8 @@ interface TextSpec {
 interface ArcSpec {
   cx: number; cy: number; r: number; width: number; color: number;
   start: number; end: number; source: DataSource; rounded: boolean; aod: boolean;
+  /** Bind the level to a firmware data type instead of a JS updater (humidity/UV have no JS sensor) */
+  dataType?: 'HUMIDITY' | 'UVI';
 }
 
 interface BarSpec {
@@ -93,7 +95,9 @@ interface BarSpec {
 
 interface TextImgSpec {
   x: number; y: number; w: number; h: number; hSpace: number;
-  fontArray: string[]; negImage: string; unitEn: string; imperialUnitEn: string;
+  fontArray: string[]; negImage: string; unitEn?: string; imperialUnitEn?: string;
+  /** Zepp `ui.data_type` key the firmware keeps this widget bound to */
+  dataType: 'WEATHER_CURRENT' | 'HUMIDITY' | 'UVI';
   aod: boolean;
 }
 
@@ -165,6 +169,11 @@ export function cssToZeppColor(css: string): number {
   if (m) return (parseInt(m[1]) << 16) | (parseInt(m[2]) << 8) | parseInt(m[3]);
   return 0xffffff;
 }
+
+/** Numbers the firmware binds natively via TEXT_IMG `type` (no JS sensor exposes humidity/UV). */
+const isNativeNumber = (el: WatchElement): boolean =>
+  el.type === 'number' &&
+  ((el.source === 'weather' && !!el.nativeWeather) || el.source === 'humidity' || el.source === 'uvIndex');
 
 export const isHandLike = (el: WatchElement): boolean => el.type === 'hand' || !!el.rotateWith;
 
@@ -253,7 +262,7 @@ export async function generateZeppProject(
   ];
   const weatherIconCount = liveWeatherEls.filter(({ el }) => el.visible).length;
   const nativeWeatherCount = [...project.normal, ...project.aod].filter(
-    (el) => el.visible && el.type === 'number' && el.source === 'weather' && el.nativeWeather,
+    (el) => el.visible && el.type === 'number' && isNativeNumber(el),
   ).length;
   const totalSteps =
     bakeSegmentCount +
@@ -529,9 +538,9 @@ export async function generateZeppProject(
         continue;
       }
 
-      if (el.type === 'number' && el.source === 'weather' && el.nativeWeather) {
+      if (el.type === 'number' && isNativeNumber(el) && el.rotation % 360 === 0) {
         await flushSegment(segIndex === 0);
-        step('Rendering temperature digits');
+        step(el.source === 'weather' ? 'Rendering temperature digits' : 'Rendering digits');
         // Per-glyph sprite box (one digit character), not the overall widget
         // box below — TEXT_IMG lays glyphs out itself from these.
         const glyphH = Math.round(el.height);
@@ -560,8 +569,8 @@ export async function generateZeppProject(
           hSpace: Math.round(glyphW * 0.02),
           fontArray,
           negImage: negName,
-          unitEn: '°C',
-          imperialUnitEn: '°F',
+          ...(el.source === 'weather' ? { unitEn: '°C', imperialUnitEn: '°F' } : {}),
+          dataType: el.source === 'humidity' ? 'HUMIDITY' : el.source === 'uvIndex' ? 'UVI' : 'WEATHER_CURRENT',
           aod,
         });
         continue;
@@ -683,6 +692,7 @@ export async function generateZeppProject(
             source: el.source,
             rounded: el.rounded,
             aod,
+            ...(el.source === 'humidity' ? { dataType: 'HUMIDITY' as const } : el.source === 'uvIndex' ? { dataType: 'UVI' as const } : {}),
           });
           if (el.showValue) {
             const size = Math.round(r * 0.42 * (el.textScale ?? 1));
