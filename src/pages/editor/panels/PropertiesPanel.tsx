@@ -570,6 +570,16 @@ function ElementProperties({ el }: { el: WatchElement }) {
               </p>
             </>
           )}
+          {el.source.startsWith('forecast') && (
+            <NumberField
+              label="Day (0 = today)"
+              value={el.dayOffset ?? 0}
+              min={0}
+              max={6}
+              onStart={commit}
+              onChange={(v) => patch({ dayOffset: Math.round(v) })}
+            />
+          )}
           <SwitchField label="Unit" checked={el.showUnit} onChange={(v) => commitPatch({ showUnit: v })} />
           <FontFields
             el={el}
@@ -667,6 +677,16 @@ function ElementProperties({ el }: { el: WatchElement }) {
             ]}
             onChange={(v) => commitPatch({ condition: v })}
           />
+          {el.condition === 'live' && (
+            <NumberField
+              label="Forecast day (0 = today)"
+              value={el.dayOffset ?? 0}
+              min={0}
+              max={6}
+              onStart={commit}
+              onChange={(v) => patch({ dayOffset: Math.round(v) })}
+            />
+          )}
           <ColorField
             label="Color"
             value={el.color}

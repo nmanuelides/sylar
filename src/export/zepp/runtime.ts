@@ -116,6 +116,7 @@ function weatherInfo() {
     const tide = f.tideData && (f.tideData.data || f.tideData)
     const tideToday = Array.isArray(tide) ? tide[0] : null
     return {
+      list: Array.isArray(list) ? list : [],
       sunrise: tideToday && tideToday.sunrise,
       sunset: tideToday && tideToday.sunset,
       cur: cur != null ? cur : max,
@@ -169,7 +170,8 @@ function timeVal(kind) {
   return { text: '--', frac: 0 }
 }
 
-function sourceVal(source) {
+function sourceVal(source, offset) {
+  offset = offset || 0
   try {
     switch (source) {
       case 'hour': case 'hour12': case 'minute': case 'second': case 'ampm':
@@ -245,6 +247,15 @@ function sourceVal(source) {
       case 'floors': {
         const v = num(tryCall(sensor('FloorsClimbed') || sensor('Floor'), ['getCurrent']))
         return { text: v == null ? '--' : '' + v, frac: (v || 0) / 20, unit: ' FL' }
+      }
+      case 'forecastDay': {
+        const dow = time ? (time.getDay() + offset) % 7 : 0 // Zepp: 1=Mon..7=Sun; WEEK[0]=SUN
+        return { text: WEEK[dow], frac: (dow || 7) / 7, unit: '' }
+      }
+      case 'forecastHigh': case 'forecastLow': {
+        const day = (weatherInfo().list || [])[offset]
+        const v = day ? num(findField(day, source === 'forecastHigh' ? ['high', 'tempHigh', 'max', 'maxTemp'] : ['low', 'tempLow', 'min', 'minTemp'])) : null
+        return { text: v == null ? '--' : v + '\\u00b0', frac: (v || 0) / 40, unit: '' }
       }
       case 'sunrise': case 'sunset': {
         const t = weatherInfo()[source]
@@ -352,7 +363,9 @@ WatchFace({
           x: l.x, y: l.y, src: l.dir + '/partly.png', show_level: level(l.aod),
         })
         updaters.push(() => {
-          const idx = weatherInfo().index
+          const wi = weatherInfo()
+          const day = l.offset ? (wi.list || [])[l.offset] : null
+          const idx = l.offset ? (day ? findField(day, ['index', 'weatherType', 'condition', 'weather']) : null) : wi.index
           const name = idx == null ? 'partly' : weatherAsset(idx)
           try { w.setProperty(ui.prop.SRC, l.dir + '/' + name + '.png') } catch (e) { /* ignore */ }
         })
@@ -375,7 +388,7 @@ WatchFace({
           if (l.textKind === 'time') {
             str = timeText(l)
           } else {
-            const v = sourceVal(l.source)
+            const v = sourceVal(l.source, l.offset)
             str = v.text + (l.showUnit && v.unit ? v.unit : '')
           }
           try { w.setProperty(ui.prop.MORE, { text: str }) } catch (e) { /* ignore */ }
@@ -416,7 +429,7 @@ WatchFace({
           if (l.textKind === 'time') {
             str = timeText(l)
           } else {
-            const v = sourceVal(l.source)
+            const v = sourceVal(l.source, l.offset)
             str = v.text + (l.showUnit && v.unit ? v.unit : '')
           }
           const idx = []

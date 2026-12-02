@@ -318,7 +318,7 @@ function DigitalTime({ el, data }: { el: DigitalTimeElement; data: LiveData }) {
 }
 
 function NumberText({ el, data }: { el: NumberElement; data: LiveData }) {
-  const info = sourceValue(el.source, data);
+  const info = sourceValue(el.source, data, el.dayOffset ?? 0);
   return (
     <text
       textAnchor="middle"
@@ -384,7 +384,10 @@ function Icon({ el }: { el: IconElement }) {
 }
 
 function WeatherIcon({ el, data }: { el: WeatherIconElement; data: LiveData }) {
-  const condition = el.condition === 'live' ? data.weatherCondition : el.condition;
+  const condition =
+    el.condition === 'live'
+      ? (el.dayOffset ? data.forecast?.[el.dayOffset]?.condition : undefined) ?? data.weatherCondition
+      : el.condition;
   const glyph = WEATHER_GLYPHS[condition] ?? WEATHER_GLYPHS.sunny;
   const scale = Math.min(el.width / glyph.width, el.height / 512);
   return (

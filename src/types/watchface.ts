@@ -49,7 +49,10 @@ export type DataSource =
   | 'floors'
   | 'stepsGoal'
   | 'sunrise'
-  | 'sunset';
+  | 'sunset'
+  | 'forecastDay'
+  | 'forecastHigh'
+  | 'forecastLow';
 
 export type HandKind = 'hour' | 'minute' | 'second';
 export type HandStyle = 'classic' | 'sword' | 'thin';
@@ -215,6 +218,8 @@ export interface NumberElement extends ElementBase {
    * approximation). Uses digit-sprite images generated from fontFamily.
    */
   nativeWeather?: boolean;
+  /** Forecast sources (forecastDay/High/Low): 0 = today, 1 = tomorrow, … up to 6 */
+  dayOffset?: number;
 }
 
 export type WeatherCondition =
@@ -235,6 +240,8 @@ export interface WeatherIconElement extends ElementBase {
   color: string;
   /** 'live' follows the watch's weather; any other value pins a fixed condition */
   condition: WeatherCondition | 'live';
+  /** With condition 'live': 0 = today's forecast icon, 1 = tomorrow, … up to 6 */
+  dayOffset?: number;
 }
 
 export interface IconElement extends ElementBase {
@@ -453,6 +460,8 @@ export interface LiveData {
   /** Today's sunrise / sunset, minutes after midnight */
   sunriseMinutes: number;
   sunsetMinutes: number;
+  /** Daily forecast, index 0 = today */
+  forecast?: { condition: WeatherCondition; high: number; low: number }[];
   /** Language for dayName/monthName lookups. Undefined = English. */
   language?: Language;
   /** Daily step target (project.stepsGoal). Undefined = 10000. */

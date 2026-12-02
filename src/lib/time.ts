@@ -53,7 +53,7 @@ export interface SourceValue {
   fraction: number;
 }
 
-export function sourceValue(source: DataSource, data: LiveData): SourceValue {
+export function sourceValue(source: DataSource, data: LiveData, dayOffset = 0): SourceValue {
   const d = data.now;
   const lang = data.language ?? DEFAULT_LANGUAGE;
   switch (source) {
@@ -118,6 +118,18 @@ export function sourceValue(source: DataSource, data: LiveData): SourceValue {
     }
     case 'floors':
       return { value: String(data.floors), unit: ' FL', label: 'FLOORS', fraction: data.floors / 20 };
+    case 'forecastDay': {
+      const dow = (d.getDay() + dayOffset) % 7;
+      return { value: WEEKDAY_NAMES[lang][dow], unit: '', label: 'FORECAST DAY', fraction: (dow || 7) / 7 };
+    }
+    case 'forecastHigh': {
+      const v = data.forecast?.[dayOffset]?.high ?? data.weatherTempMax;
+      return { value: `${v}°`, unit: '', label: 'FORECAST HIGH', fraction: v / 40 };
+    }
+    case 'forecastLow': {
+      const v = data.forecast?.[dayOffset]?.low ?? data.weatherTempMin;
+      return { value: `${v}°`, unit: '', label: 'FORECAST LOW', fraction: v / 40 };
+    }
     case 'sunrise':
       return {
         value: `${pad(Math.floor(data.sunriseMinutes / 60))}:${pad(data.sunriseMinutes % 60)}`,
@@ -162,4 +174,7 @@ export const DATA_SOURCES: { value: DataSource; label: string }[] = [
   { value: 'floors', label: 'Floors climbed' },
   { value: 'sunrise', label: 'Sunrise time' },
   { value: 'sunset', label: 'Sunset time' },
+  { value: 'forecastDay', label: 'Forecast day name' },
+  { value: 'forecastHigh', label: 'Forecast high' },
+  { value: 'forecastLow', label: 'Forecast low' },
 ];

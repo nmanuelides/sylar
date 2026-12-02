@@ -75,6 +75,8 @@ interface TextSpec {
   // source kind
   source?: DataSource;
   showUnit?: boolean;
+  /** forecast sources: day index (0 = today) */
+  offset?: number;
 }
 
 interface ArcSpec {
@@ -117,10 +119,13 @@ interface RotTextSpec {
   cx: number; cy: number; h: number; angle: number;
   slots: number; chars: string; files: string[]; adv: number[]; pad: number; spacing: number;
   blank: string; aod: boolean;
+  offset?: number;
 }
 
 interface WeatherSpec {
   x: number; y: number; dir: string; aod: boolean;
+  /** forecast day (0 = today) */
+  offset?: number;
 }
 
 interface PointerSpec {
@@ -295,11 +300,12 @@ export async function generateZeppProject(
       chars = '0123456789:' + (el.showAmPm ? ' AMP' : '');
       slots = el.format.length + (el.showAmPm ? 3 : 0);
     } else {
-      const info = sourceValue(el.source, previewData);
+      const info = sourceValue(el.source, previewData, el.dayOffset ?? 0);
       const unit = el.showUnit ? info.unit : '';
       let extra = info.value + unit;
       if (el.source === 'battery' || el.source === 'spo2') extra += '%';
-      if (el.source.startsWith('weather')) extra += '°';
+      if (el.source.startsWith('weather') || el.source === 'forecastHigh' || el.source === 'forecastLow') extra += '°';
+      if (el.source === 'forecastDay') extra += WEEKDAY_NAMES[language].join('');
       if (el.source === 'distance') extra += '.';
       if (el.source === 'sleepDuration') extra += ':';
       if (el.source === 'standHours') extra += '/';
@@ -307,7 +313,13 @@ export async function generateZeppProject(
       if (el.source === 'monthName') extra += MONTH_NAMES[language].join('');
       if (el.source === 'ampm') extra += 'AMP';
       chars = '0123456789-' + extra;
-      slots = Math.max(8, info.value.length + 2) + unit.length;
+      // one full-screen IMG per slot on the watch — keep the count tight for short, bounded values
+      slots =
+        el.source === 'forecastDay' || el.source === 'dayName'
+          ? Math.max(...WEEKDAY_NAMES[language].map((n) => n.length))
+          : el.source === 'forecastHigh' || el.source === 'forecastLow' || el.source.startsWith('weather')
+            ? 4
+            : Math.max(8, info.value.length + 2) + unit.length;
     }
     chars = [...new Set(chars)].join('');
     const idx = rotTextIndex++;
@@ -329,7 +341,7 @@ export async function generateZeppProject(
       textKind: el.type === 'digitalTime' ? 'time' : 'source',
       ...(el.type === 'digitalTime'
         ? { twelve: el.format.startsWith('hh'), seconds: el.format.endsWith('ss'), ampm: el.showAmPm && el.format.startsWith('hh') }
-        : { source: el.source, showUnit: el.showUnit }),
+        : { source: el.source, showUnit: el.showUnit, offset: el.dayOffset ?? 0 }),
       cx: Math.round(el.x),
       cy: Math.round(el.y),
       h: Math.round(el.height),
@@ -507,6 +519,7 @@ export async function generateZeppProject(
           y: Math.round(el.y - h / 2),
           dir,
           aod,
+          offset: el.dayOffset ?? 0,
         });
         continue;
       }
@@ -604,6 +617,7 @@ export async function generateZeppProject(
           font: resolveFont(el.fontFamily, el.fontWeight),
           source: el.source,
           showUnit: el.showUnit,
+          offset: el.dayOffset ?? 0,
           aod,
         });
         continue;
