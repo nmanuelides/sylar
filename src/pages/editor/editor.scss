@@ -1087,6 +1087,29 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 0 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+
+  &.is-active {
+    border-color: rgba(79, 195, 255, 0.55);
+    background: rgba(79, 195, 255, 0.05);
+  }
+}
+
+.props__variant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  strong {
+    font-size: 12px;
+  }
+}
+
+.props__variant-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

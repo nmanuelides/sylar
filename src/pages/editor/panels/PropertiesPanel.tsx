@@ -1278,6 +1278,9 @@ function ThemePanel() {
   );
 }
 
+/** Variants removed this session, so re-adding a preset brings back its edits */
+const removedVariants = new Map<string, ColorVariant>();
+
 function CanvasProperties() {
   const project = useEditor((s) => s.project);
   const mode = useEditor((s) => s.mode);
@@ -1288,6 +1291,7 @@ function CanvasProperties() {
   const setLanguage = useEditor((s) => s.setLanguage);
   const setStepsGoal = useEditor((s) => s.setStepsGoal);
   const setColorVariants = useEditor((s) => s.setColorVariants);
+  const updateColorVariant = useEditor((s) => s.updateColorVariant);
   const setColorVariantBaseName = useEditor((s) => s.setColorVariantBaseName);
   const previewVariantId = useEditor((s) => s.previewVariantId);
   const setPreviewVariant = useEditor((s) => s.setPreviewVariant);
@@ -1346,29 +1350,23 @@ function CanvasProperties() {
             onStart={commit}
             onChange={(v) => setColorVariantBaseName(v.trim() ? v : undefined)}
           />
-          {VARIANT_PRESETS.map((preset) => {
-            const on = project.colorVariants?.some((v) => v.id === preset.id) ?? false;
-            return (
-              <SwitchField
-                key={preset.id}
-                label={preset.name}
-                checked={on}
-                onChange={(checked) => {
-                  commit();
-                  const list = project.colorVariants ?? [];
-                  setColorVariants(checked ? [...list, { ...preset }] : list.filter((v) => v.id !== preset.id));
-                  setPreviewVariant(checked ? preset.id : null);
-                }}
-              />
-            );
-          })}
           {(project.colorVariants ?? []).map((v) => {
             const update = (p: Partial<ColorVariant>) => {
-              setColorVariants((project.colorVariants ?? []).map((x) => (x.id === v.id ? { ...x, ...p } : x)));
+              updateColorVariant(v.id, p);
               setPreviewVariant(v.id);
             };
+            const active = previewVariantId === v.id;
             return (
-              <div key={v.id} className="props__variant">
+              <div key={v.id} className={`props__variant ${active ? 'is-active' : ''}`}>
+                <div className="props__variant-head">
+                  <strong>{v.name}</strong>
+                  <button
+                    className={`btn ${active ? 'btn--primary' : 'btn--outline'}`}
+                    onClick={() => setPreviewVariant(active ? null : v.id)}
+                  >
+                    {active ? 'Previewing' : 'Preview'}
+                  </button>
+                </div>
                 <TextField label="Name" value={v.name} onStart={commit} onChange={(name) => update({ name })} />
                 <NumberField label="Hue" value={v.hue} min={-180} max={360} step={1} suffix="°" onStart={commit} onChange={(hue) => update({ hue })} />
                 <NumberField label="Saturation" value={v.saturate} min={0} max={3} step={0.05} onStart={commit} onChange={(saturate) => update({ saturate })} />
@@ -1377,7 +1375,8 @@ function CanvasProperties() {
                   className="btn btn--outline props__wide-btn"
                   onClick={() => {
                     commit();
-                    setColorVariants((project.colorVariants ?? []).filter((x) => x.id !== v.id));
+                    removedVariants.set(v.id, v);
+                    setColorVariants((useEditor.getState().project.colorVariants ?? []).filter((x) => x.id !== v.id));
                   }}
                 >
                   Remove “{v.name}”
@@ -1385,27 +1384,35 @@ function CanvasProperties() {
               </div>
             );
           })}
-          <button
-            className="btn btn--outline props__wide-btn"
-            onClick={() => {
-              commit();
-              const id = `custom-${Date.now().toString(36)}`;
-              setColorVariants([...(project.colorVariants ?? []), { id, name: 'Custom', hue: 0, saturate: 1, brightness: 1 }]);
-              setPreviewVariant(id);
-            }}
-          >
-            <Svg d={UI_ICONS.plus} size={13} />
-            Add custom variant
-          </button>
-          <SelectField
-            label="Preview"
-            value={previewVariantId ?? ''}
-            options={[
-              { value: '', label: project.colorVariantBaseName || 'Original' },
-              ...(project.colorVariants ?? []).map((v) => ({ value: v.id, label: v.name })),
-            ]}
-            onChange={(v) => setPreviewVariant(v || null)}
-          />
+          <div className="props__variant-add">
+            {VARIANT_PRESETS.filter((p) => !project.colorVariants?.some((v) => v.id === p.id)).map((preset) => (
+              <button
+                key={preset.id}
+                className="btn btn--outline"
+                onClick={() => {
+                  commit();
+                  const restored = removedVariants.get(preset.id) ?? { ...preset };
+                  setColorVariants([...(useEditor.getState().project.colorVariants ?? []), restored]);
+                  setPreviewVariant(preset.id);
+                }}
+              >
+                <Svg d={UI_ICONS.plus} size={12} />
+                {preset.name}
+              </button>
+            ))}
+            <button
+              className="btn btn--outline"
+              onClick={() => {
+                commit();
+                const id = `custom-${Date.now().toString(36)}`;
+                setColorVariants([...(useEditor.getState().project.colorVariants ?? []), { id, name: 'Custom', hue: 0, saturate: 1, brightness: 1 }]);
+                setPreviewVariant(id);
+              }}
+            >
+              <Svg d={UI_ICONS.plus} size={12} />
+              Custom
+            </button>
+          </div>
           <p className="props__note">
             The wearer picks one in the watch face settings (on the watch or the Connect IQ app). Each
             variant re-tints every image, so it works best on single-metal designs. More variants make

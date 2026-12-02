@@ -115,6 +115,8 @@ interface EditorStore {
   setLanguage: (language: Language | undefined) => void;
   setStepsGoal: (goal: number | undefined) => void;
   setColorVariants: (variants: ColorVariant[] | undefined) => void;
+  /** Patches one variant against the current state (safe for rapid/wheel edits) */
+  updateColorVariant: (id: string, patch: Partial<ColorVariant>) => void;
   setColorVariantBaseName: (name: string | undefined) => void;
   /** Editor-only: color variant previewed on the canvas (not saved) */
   previewVariantId: string | null;
@@ -235,6 +237,14 @@ export const useEditor = create<EditorStore>((set, get) => ({
       project: { ...s.project, colorVariants: colorVariants?.length ? colorVariants : undefined },
       dirty: true,
       previewVariantId: colorVariants?.some((v) => v.id === s.previewVariantId) ? s.previewVariantId : null,
+    })),
+  updateColorVariant: (id, patch) =>
+    set((s) => ({
+      project: {
+        ...s.project,
+        colorVariants: (s.project.colorVariants ?? []).map((v) => (v.id === id ? { ...v, ...patch } : v)),
+      },
+      dirty: true,
     })),
   setColorVariantBaseName: (colorVariantBaseName) =>
     set((s) => ({ project: { ...s.project, colorVariantBaseName }, dirty: true })),
