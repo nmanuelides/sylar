@@ -604,6 +604,35 @@ export async function generateZeppProject(
         continue;
       }
 
+      if (el.type === 'number' && el.rotation % 360 !== 0 && el.source === 'humidity') {
+        // Humidity has no JS sensor and TEXT_IMG can't rotate: bake one rotated frame per value
+        // (0–100) and let a firmware-bound IMG_LEVEL pick the frame.
+        await flushSegment(segIndex === 0);
+        await document.fonts.load(`${el.fontWeight} 10px "${el.fontFamily}"`, '0123456789%').catch(() => {});
+        const D = Math.ceil(Math.hypot(el.width, el.height)) + 6;
+        const x0 = Math.round(el.x - D / 2);
+        const y0 = Math.round(el.y - D / 2);
+        const dir = `level/${aod ? 'aod' : 'n'}${layers.length}`;
+        const { el: resolvedEl, defs: gradientDefs } = resolveElementGradients(el);
+        const frames: string[] = [];
+        for (let v = 0; v <= 100; v++) {
+          const name = `${dir}/${v}.png`;
+          frames.push(name);
+          files[`${assetsDir}/${name}`] = await renderNodeToPng(
+            <svg viewBox={`0 0 ${D} ${D}`} width={D} height={D} xmlns="http://www.w3.org/2000/svg">
+              {gradientDefs.length > 0 && <defs>{gradientDefs}</defs>}
+              <g transform={`translate(${el.x - x0} ${el.y - y0}) rotate(${el.rotation})`} opacity={el.opacity}>
+                <ElementRenderer el={resolvedEl} data={{ ...previewData, humidity: v }} />
+              </g>
+            </svg>,
+            D,
+            D,
+          );
+        }
+        layers.push({ kind: 'levelImg', x: x0, y: y0, frames, source: el.source, aod, dataType: 'HUMIDITY' });
+        continue;
+      }
+
       if (el.type === 'number' && el.rotation % 360 !== 0) {
         await flushSegment(segIndex === 0);
         layers.push(await rotatedTextLayer(el, aod));
