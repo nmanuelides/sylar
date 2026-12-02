@@ -278,6 +278,8 @@ export interface ProgressBarElement extends ElementBase {
   /** Circular only: degrees, 0 = 12 o'clock */
   startAngle: number;
   sweep: number;
+  /** Circular only: fill from the end of the arc back toward the start (counterclockwise) */
+  reverse?: boolean;
   showValue: boolean;
   fontFamily: string;
   /** Multiplier applied to the value text size (default 1) */

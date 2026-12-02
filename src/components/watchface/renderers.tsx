@@ -495,7 +495,11 @@ function ProgressBar({
       />
       {!staticOnly && fraction > 0.005 && (
         <path
-          d={describeArc(0, 0, r, start, start + sweep * fraction)}
+          d={
+            el.reverse
+              ? describeArc(0, 0, r, start + sweep * (1 - fraction), start + sweep)
+              : describeArc(0, 0, r, start, start + sweep * fraction)
+          }
           fill="none"
           stroke={el.fillColor}
           strokeWidth={el.thickness}

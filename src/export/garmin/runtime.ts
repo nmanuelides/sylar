@@ -239,6 +239,9 @@ class SylarView extends WatchUi.WatchFace {
         }
         var sweep = l["sw"] * f;
         var st = l["st"];
+        if (l["rev"]) {
+            st = st + l["sw"] - sweep;
+        }
         var cx = l["cx"];
         var cy = l["cy"];
         var r = l["r"];

@@ -709,8 +709,9 @@ export async function generateZeppProject(
             width: Math.round(el.thickness),
             color: cssToZeppColor(el.fillColor),
             // Zepp arcs: 0° = 3 o'clock; Sylar: 0° = 12 o'clock → shift -90
-            start: el.startAngle - 90,
-            end: el.startAngle - 90 + Math.max(10, Math.min(360, el.sweep)),
+            // reverse: Zepp draws from start_angle to end_angle, counterclockwise when end < start
+            start: el.startAngle - 90 + (el.reverse ? Math.max(10, Math.min(360, el.sweep)) : 0),
+            end: el.startAngle - 90 + (el.reverse ? 0 : Math.max(10, Math.min(360, el.sweep))),
             source: el.source,
             rounded: el.rounded,
             aod,

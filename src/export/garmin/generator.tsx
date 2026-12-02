@@ -384,6 +384,7 @@ export async function generateGarminProject(
             sw: Math.max(10, Math.min(360, el.sweep)),
             src: el.source,
             rnd: el.rounded,
+            rev: !!el.reverse,
           });
           if (el.showValue) {
             const size = r * 0.42 * (el.textScale ?? 1);

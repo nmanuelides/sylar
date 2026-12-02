@@ -817,6 +817,11 @@ function ElementProperties({ el }: { el: WatchElement }) {
                 suffix="°"
               />
               <SwitchField
+                label="Fill counterclockwise"
+                checked={!!el.reverse}
+                onChange={(v) => commitPatch({ reverse: v })}
+              />
+              <SwitchField
                 label="Show value"
                 checked={el.showValue}
                 onChange={(v) => commitPatch({ showValue: v })}
