@@ -81,7 +81,7 @@ interface TextSpec {
 
 /** Arc drawn as N pre-rendered fill frames (Zepp ARC_PROGRESS can only fill clockwise) */
 interface LevelImgSpec {
-  x: number; y: number; frames: string[]; source: DataSource; aod: boolean;
+  x: number; y: number; w: number; h: number; frames: string[]; source: DataSource; aod: boolean;
   dataType?: 'HUMIDITY' | 'UVI';
 }
 
@@ -629,7 +629,7 @@ export async function generateZeppProject(
             D,
           );
         }
-        layers.push({ kind: 'levelImg', x: x0, y: y0, frames, source: el.source, aod, dataType: 'HUMIDITY' });
+        layers.push({ kind: 'levelImg', x: x0, y: y0, w: D, h: D, frames, source: el.source, aod, dataType: 'HUMIDITY' });
         continue;
       }
 
@@ -761,18 +761,16 @@ export async function generateZeppProject(
             const f = k / (n - 1);
             const name = `${dir}/${k}.png`;
             frames.push(name);
-            files[`${assetsDir}/${name}`] =
-              k === 0
-                ? blankPng()
-                : await renderNodeToPng(
+            // every frame full size: IMG_LEVEL may size itself from the first image
+            files[`${assetsDir}/${name}`] = await renderNodeToPng(
                     <svg width={fw} height={fh} viewBox={`${x0} ${y0} ${fw} ${fh}`} xmlns="http://www.w3.org/2000/svg">
-                      <path
+                      {k > 0 && <path
                         d={describeArc(el.x, el.y, r, el.startAngle + sweep * (1 - f), el.startAngle + sweep)}
                         fill="none"
                         stroke={el.fillColor}
                         strokeWidth={el.thickness}
                         strokeLinecap={el.rounded ? 'round' : 'butt'}
-                      />
+                      />}
                     </svg>,
                     fw,
                     fh,
@@ -782,6 +780,8 @@ export async function generateZeppProject(
             kind: 'levelImg',
             x: x0,
             y: y0,
+            w: fw,
+            h: fh,
             frames,
             source: el.source,
             aod,

@@ -312,7 +312,7 @@ WatchFace({
         if (l.dataType && ui.data_type && ui.data_type[l.dataType] != null) {
           // firmware-bound: the system picks the frame from the live value
           ui.createWidget(ui.widget.IMG_LEVEL, {
-            x: l.x, y: l.y, image_array: l.frames, image_length: l.frames.length,
+            x: l.x, y: l.y, w: l.w, h: l.h, image_array: l.frames, image_length: l.frames.length,
             type: ui.data_type[l.dataType], show_level: level(l.aod),
           })
           return
