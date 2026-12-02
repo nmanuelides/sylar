@@ -233,12 +233,28 @@ function setupGarmin() {
   );
 }
 
+// The SDK's bin/monkeyc wrapper starts Java with -Xms1g, which gets the
+// process killed on small hosts (Render free = 512 MB). Call the compiler jar
+// directly with a capped heap instead; CIQ_JAVA_OPTS overrides the limits.
+const CIQ_JAVA_OPTS = (
+  process.env.CIQ_JAVA_OPTS ||
+  '-Xms32m -Xmx280m -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:TieredStopAtLevel=1 -Xss512k'
+).split(/\s+/).filter(Boolean);
+
 function runMonkeyc(cwd, device, out) {
   return new Promise((resolve, reject) => {
     execFile(
-      path.join(CIQ_SDK_HOME, 'bin', IS_WIN ? 'monkeyc.bat' : 'monkeyc'),
-      ['-f', 'monkey.jungle', '-d', device, '-y', CIQ_KEY, '-o', out, '-r', '-w'],
-      { cwd, timeout: 5 * 60 * 1000, maxBuffer: 8 * 1024 * 1024, shell: IS_WIN, windowsHide: true },
+      'java',
+      [
+        ...CIQ_JAVA_OPTS,
+        '-Dfile.encoding=UTF-8',
+        '-Djava.awt.headless=true',
+        '-classpath',
+        path.join(CIQ_SDK_HOME, 'bin', 'monkeybrains.jar'),
+        'com.garmin.monkeybrains.Monkeybrains',
+        '-f', 'monkey.jungle', '-d', device, '-y', CIQ_KEY, '-o', out, '-r', '-w',
+      ],
+      { cwd, timeout: 5 * 60 * 1000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
       (err, stdout, stderr) => {
         const log = `${stdout}\n${stderr}`.trim();
         if (!err && fs.existsSync(out)) return resolve(log);

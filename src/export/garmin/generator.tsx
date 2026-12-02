@@ -463,10 +463,10 @@ export async function generateGarminProject(
       elements={project.normal}
       background={project.backgroundColor}
       data={previewData}
-      width={80}
+      width={65}
     />,
-    80,
-    Math.round((80 * device.height) / device.width),
+    65,
+    Math.round((65 * device.height) / device.width),
   );
   addBitmap('LauncherIcon', icon);
 
