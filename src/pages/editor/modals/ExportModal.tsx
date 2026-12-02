@@ -8,7 +8,7 @@ import { PREVIEW_DATA } from '@/store/liveDataStore';
 import { toast } from '@/store/toastStore';
 import { downloadDataUrl, downloadJson, slugify } from '@/lib/download';
 import { generateZeppProject } from '@/export/zepp/generator';
-import { generateGarminProject } from '@/export/garmin/generator';
+import { AOD_LIT_LIMIT, generateGarminProject } from '@/export/garmin/generator';
 import { WatchfaceSVG } from '@/components/watchface/WatchfaceSVG';
 import { Modal, Svg, UI_ICONS } from '@/components/common/Ui';
 import './modals.scss';
@@ -68,15 +68,17 @@ export function ExportModal() {
   // Zepp-only flows (Install + QR); Garmin projects use buildGarmin below.
   const buildServer = isGarmin ? undefined : buildServerUrl;
   const [garminStep, setGarminStep] = useState<string | null>(null);
+  const [aodLit, setAodLit] = useState<number | null>(null);
 
   const exportGarmin = async () => {
     setGarminStep('Preparing…');
     setExportWarnings([]);
     try {
-      const { zip, filename, warnings } = await generateGarminProject(project, (label) =>
+      const { zip, filename, warnings, aodLit: lit } = await generateGarminProject(project, (label) =>
         setGarminStep(label),
       );
       setExportWarnings(warnings);
+      setAodLit(lit);
       const url = URL.createObjectURL(
         new Blob([zip as unknown as BlobPart], { type: 'application/zip' }),
       );
@@ -100,8 +102,9 @@ export function ExportModal() {
     setGarminError(null);
     setExportWarnings([]);
     try {
-      const { zip, warnings } = await generateGarminProject(project, (label) => setGarminBuild(label));
+      const { zip, warnings, aodLit: lit } = await generateGarminProject(project, (label) => setGarminBuild(label));
       setExportWarnings(warnings);
+      setAodLit(lit);
       setGarminBuild('Compiling…');
       const res = await fetch(`${buildServerUrl}/api/build-garmin?device=${device.ciqProduct}`, {
         method: 'POST',
@@ -302,6 +305,12 @@ export function ExportModal() {
           </div>
         )}
         {garminError && <pre className="export__note export__error">{garminError}</pre>}
+        {aodLit !== null && (
+          <p className={`export__aod ${aodLit > AOD_LIT_LIMIT ? 'is-bad' : 'is-ok'}`}>
+            Always-On: {(aodLit * 100).toFixed(1)}% of the screen lit —{' '}
+            {aodLit > AOD_LIT_LIMIT ? "over Garmin's 10% limit, the watch will blank it" : "within Garmin's 10% limit"}
+          </p>
+        )}
         </>
         ) : (
         <div className="export__row export__row--primary">

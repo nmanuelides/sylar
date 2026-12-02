@@ -215,3 +215,22 @@
   justify-content: center;
   max-width: 100%;
 }
+
+.export__aod {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+
+  &.is-ok {
+    color: #7be0a0;
+    background: rgba(80, 200, 120, 0.08);
+    border: 1px solid rgba(80, 200, 120, 0.3);
+  }
+
+  &.is-bad {
+    color: #ff8a8a;
+    background: rgba(255, 80, 80, 0.08);
+    border: 1px solid rgba(255, 80, 80, 0.3);
+  }
+}

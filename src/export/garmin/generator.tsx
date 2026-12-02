@@ -12,7 +12,7 @@ import { WatchfaceSVG } from '@/components/watchface/WatchfaceSVG';
 import { ElementRenderer, FONT_HEIGHT_RATIO } from '@/components/watchface/renderers';
 import { ShadowDefs, effectiveShadows, shadowFilterMargin } from '@/components/watchface/shadows';
 import { resolveElementGradients } from '@/components/watchface/gradientDefs';
-import { cropTransparent, recolorPng, renderGlyphSet, renderNodeToPng } from '@/export/zepp/rasterize';
+import { cropTransparent, litFraction, recolorPng, renderGlyphSet, renderNodeToPng } from '@/export/zepp/rasterize';
 import { filterColor } from '@/lib/colorVariants';
 import {
   complicationSource,
@@ -28,7 +28,12 @@ export interface GarminExportResult {
   zip: Uint8Array;
   filename: string;
   warnings: string[];
+  /** Fraction (0–1) of screen pixels lit by the AOD design, null when there is no AOD layout */
+  aodLit: number | null;
 }
+
+/** Garmin AMOLED low-power rule: at most 10% of the pixels may be lit */
+export const AOD_LIT_LIMIT = 0.1;
 
 /** Reference to a compiled bitmap resource (emitted as `Rez.Drawables.<id>`) */
 interface Rez {
@@ -474,10 +479,29 @@ export async function generateGarminProject(
     warnings.push(
       'No Always-On design: with "Always on" enabled the watch shows a black screen in low-power mode. Add an AOD layout to show something there.',
     );
-  } else {
-    warnings.push(
-      'AMOLED Always-On rule: Garmin blanks the low-power screen if more than ~10% of pixels are lit — keep the AOD layout sparse (thin outlines, no filled backgrounds).',
+  }
+
+  // Measure the AOD the way the watch sees it: any non-black pixel counts as lit.
+  let aodLit: number | null = null;
+  if (hasAod) {
+    onProgress('Measuring Always-On pixels');
+    const aodPng = await renderNodeToPng(
+      <WatchfaceSVG
+        device={device}
+        elements={project.aod}
+        background={project.aodBackgroundColor}
+        data={previewData}
+        width={device.width}
+      />,
+      device.width,
+      device.height,
     );
+    aodLit = await litFraction(aodPng, device.shape === 'round');
+    if (aodLit > AOD_LIT_LIMIT) {
+      warnings.push(
+        `Always-On lights ${(aodLit * 100).toFixed(1)}% of the screen — over Garmin's 10% limit, so the watch will blank it. Use thinner outlines, dimmer colors or fewer elements.`,
+      );
+    }
   }
 
   for (const el of [...project.normal, ...project.aod]) {
@@ -603,7 +627,7 @@ module SylarSpec {
 `;
 
   const drawablesXml = `<drawables>
-${bitmaps.map((b) => `    <bitmap id="${b.id}" filename="${b.file}"/>`).join('\n')}
+${bitmaps.map((b) => `    <bitmap id="${b.id}" filename="${b.file}" automaticPalette="false" packingFormat="png"/>`).join('\n')}
 </drawables>
 `;
   const slotRes = settingsResources([...slots.values()], themeNames);
@@ -661,5 +685,5 @@ ${warnings.length ? `\n## Export warnings\n\n${warnings.map((w) => `- ${w}`).joi
 
   onProgress('Zipping');
   const zip = zipSync(files, { level: 6 });
-  return { zip, filename: `${slugify(project.name)}-connectiq.zip`, warnings };
+  return { zip, filename: `${slugify(project.name)}-connectiq.zip`, warnings, aodLit };
 }

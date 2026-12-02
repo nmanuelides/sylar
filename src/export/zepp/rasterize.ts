@@ -217,3 +217,21 @@ export async function cropTransparent(bytes: Uint8Array): Promise<{ png: Uint8Ar
   out.getContext('2d')!.drawImage(c, -x0, -y0);
   return { png: dataUrlToBytes(out.toDataURL('image/png')), x: x0, y: y0 };
 }
+
+/** Fraction of lit (non-black, non-transparent) pixels, inside the circle on round screens. */
+export async function litFraction(bytes: Uint8Array, round: boolean): Promise<number> {
+  const c = await toCanvas(bytes);
+  const { width: w, height: h } = c;
+  const data = c.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const cx = (w - 1) / 2, cy = (h - 1) / 2, r2 = (Math.min(w, h) / 2) ** 2;
+  let lit = 0, total = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (round && (x - cx) ** 2 + (y - cy) ** 2 > r2) continue;
+      total++;
+      const i = (y * w + x) * 4;
+      if (data[i + 3] > 0 && (data[i] > 0 || data[i + 1] > 0 || data[i + 2] > 0)) lit++;
+    }
+  }
+  return total ? lit / total : 0;
+}
