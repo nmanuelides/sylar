@@ -301,7 +301,7 @@ WatchFace({
           center_x: l.cx, center_y: l.cy, radius: l.r,
           start_angle: l.start, end_angle: l.end,
           line_width: l.width, color: l.color,
-          corner_flag: l.rounded ? 1 : 0,
+          corner_flag: l.rounded ? 0 : 3, // on-watch: 0 = both ends round, 3 = both square
           type: ui.data_type[l.dataType],
           show_level: level(l.aod),
         })
@@ -330,7 +330,7 @@ WatchFace({
           center_x: l.cx, center_y: l.cy, radius: l.r,
           start_angle: l.start, end_angle: l.end,
           line_width: l.width, color: l.color, level: 0,
-          corner_flag: l.rounded ? 1 : 0,
+          corner_flag: l.rounded ? 0 : 3, // on-watch: 0 = both ends round, 3 = both square
           show_level: level(l.aod),
         })
         updaters.push(() => {
