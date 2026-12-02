@@ -24,6 +24,10 @@ export const PREVIEW_DATA: LiveData = {
   floors: 12,
   sunriseMinutes: 6 * 60 + 42,
   sunsetMinutes: 19 * 60 + 58,
+  forecastPast: [
+    { condition: 'cloudy', high: 23, low: 15 },
+    { condition: 'rain', high: 20, low: 14 },
+  ],
   forecast: [
     { condition: 'partly', high: 27, low: 18 },
     { condition: 'sunny', high: 29, low: 17 },

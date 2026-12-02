@@ -7,6 +7,7 @@
 export const RUNTIME_TEMPLATE = `import ui from '@zos/ui'
 import * as S from '@zos/sensor'
 import { setInterval } from '@zos/timer'
+import { LocalStorage } from '@zos/storage'
 
 const SPEC = __SPEC__
 
@@ -72,6 +73,36 @@ function findField(obj, names, depth) {
     }
   }
   return null
+}
+
+// Past days (negative forecast offsets): the watch only has today onward, so remember
+// each day's forecast entry when it is today and read it back on later days.
+let LS = null
+try { LS = new LocalStorage() } catch (e) { LS = null }
+let wxSavedKey = null
+const wxKey = (d) => 'sylar-wx-' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()
+function dayEntry(offset) {
+  const list = weatherInfo().list || []
+  if (offset >= 0) return list[offset] || null
+  if (!LS) return null
+  try {
+    const now = new Date()
+    const k = wxKey(now)
+    if (wxSavedKey !== k && list[0]) {
+      const t = list[0]
+      LS.setItem(k, JSON.stringify({
+        high: findField(t, ['high', 'tempHigh', 'max', 'maxTemp']),
+        low: findField(t, ['low', 'tempLow', 'min', 'minTemp']),
+        index: findField(t, ['index', 'weatherType', 'condition', 'weather']),
+      }))
+      try { LS.removeItem(wxKey(new Date(now.getTime() - 8 * 86400000))) } catch (e2) { /* ignore */ }
+      wxSavedKey = k
+    }
+    const raw = LS.getItem(wxKey(new Date(now.getTime() + offset * 86400000)))
+    return raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : null
+  } catch (e) {
+    return null
+  }
 }
 
 function weatherInfo() {
@@ -253,9 +284,9 @@ function sourceVal(source, offset) {
         return { text: WEEK[dow], frac: (dow || 7) / 7, unit: '' }
       }
       case 'forecastHigh': case 'forecastLow': {
-        const day = (weatherInfo().list || [])[offset]
+        const day = dayEntry(offset)
         const v = day ? num(findField(day, source === 'forecastHigh' ? ['high', 'tempHigh', 'max', 'maxTemp'] : ['low', 'tempLow', 'min', 'minTemp'])) : null
-        return { text: v == null ? '--' : v + '\\u00b0', frac: (v || 0) / 40, unit: '' }
+        return { text: v == null ? (offset < 0 ? '' : '--') : v + '\\u00b0', frac: (v || 0) / 40, unit: '' }
       }
       case 'sunrise': case 'sunset': {
         const t = weatherInfo()[source]
@@ -382,8 +413,11 @@ WatchFace({
         })
         updaters.push(() => {
           const wi = weatherInfo()
-          const day = l.offset ? (wi.list || [])[l.offset] : null
+          const day = l.offset ? dayEntry(l.offset) : null
           const idx = l.offset ? (day ? findField(day, ['index', 'weatherType', 'condition', 'weather']) : null) : wi.index
+          // a past day the watch never saw: hide the icon instead of guessing
+          const hide = idx == null && l.offset < 0
+          try { w.setProperty(ui.prop.VISIBLE, !hide) } catch (e) { /* ignore */ }
           const name = idx == null ? 'partly' : weatherAsset(idx)
           try { w.setProperty(ui.prop.SRC, l.dir + '/' + name + '.png') } catch (e) { /* ignore */ }
         })

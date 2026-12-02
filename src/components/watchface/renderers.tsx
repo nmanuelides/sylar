@@ -25,7 +25,7 @@ import {
   roundedPolygonPath,
   roundedRectBoundaryPoint,
 } from '@/lib/geometry';
-import { formatTime, handAngle, rotationSourceAngle, sourceValue } from '@/lib/time';
+import { forecastAt, formatTime, handAngle, rotationSourceAngle, sourceValue } from '@/lib/time';
 import { DEFAULT_LANGUAGE, WEEKDAY_NAMES } from '@/lib/i18n';
 import { ShadowDefs, effectiveShadows, useShadowFilterId } from './shadows';
 import { useResolvedElement } from './gradientDefs';
@@ -386,7 +386,7 @@ function Icon({ el }: { el: IconElement }) {
 function WeatherIcon({ el, data }: { el: WeatherIconElement; data: LiveData }) {
   const condition =
     el.condition === 'live'
-      ? (el.dayOffset ? data.forecast?.[el.dayOffset]?.condition : undefined) ?? data.weatherCondition
+      ? (el.dayOffset ? forecastAt(data, el.dayOffset)?.condition : undefined) ?? data.weatherCondition
       : el.condition;
   const glyph = WEATHER_GLYPHS[condition] ?? WEATHER_GLYPHS.sunny;
   const scale = Math.min(el.width / glyph.width, el.height / 512);

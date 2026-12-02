@@ -476,6 +476,8 @@ export interface LiveData {
   sunsetMinutes: number;
   /** Daily forecast, index 0 = today */
   forecast?: { condition: WeatherCondition; high: number; low: number }[];
+  /** Past days as remembered on the watch, index 0 = yesterday (negative day offsets) */
+  forecastPast?: { condition: WeatherCondition; high: number; low: number }[];
   /** Language for dayName/monthName lookups. Undefined = English. */
   language?: Language;
   /** Daily step target (project.stepsGoal). Undefined = 10000. */

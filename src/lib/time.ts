@@ -53,6 +53,11 @@ export interface SourceValue {
   fraction: number;
 }
 
+/** Forecast entry for a day offset: 0 = today, 1 = tomorrow, -1 = yesterday (remembered on the watch) */
+export function forecastAt(data: LiveData, dayOffset: number) {
+  return dayOffset >= 0 ? data.forecast?.[dayOffset] : data.forecastPast?.[-dayOffset - 1];
+}
+
 export function sourceValue(source: DataSource, data: LiveData, dayOffset = 0): SourceValue {
   const d = data.now;
   const lang = data.language ?? DEFAULT_LANGUAGE;
@@ -123,11 +128,11 @@ export function sourceValue(source: DataSource, data: LiveData, dayOffset = 0): 
       return { value: WEEKDAY_NAMES[lang][dow], unit: '', label: 'FORECAST DAY', fraction: (dow || 7) / 7 };
     }
     case 'forecastHigh': {
-      const v = data.forecast?.[dayOffset]?.high ?? data.weatherTempMax;
+      const v = forecastAt(data, dayOffset)?.high ?? data.weatherTempMax;
       return { value: `${v}°`, unit: '', label: 'FORECAST HIGH', fraction: v / 40 };
     }
     case 'forecastLow': {
-      const v = data.forecast?.[dayOffset]?.low ?? data.weatherTempMin;
+      const v = forecastAt(data, dayOffset)?.low ?? data.weatherTempMin;
       return { value: `${v}°`, unit: '', label: 'FORECAST LOW', fraction: v / 40 };
     }
     case 'sunrise':
