@@ -92,13 +92,15 @@ export function CanvasToolbar({ onFit }: { onFit: () => void }) {
           <Svg d={UI_ICONS.magnet} />
         </button>
         <span className="canvas-toolbar__sep" />
-        <button className="icon-btn" onClick={() => setZoom(zoom - 0.1)} title="Zoom out">
-          <Svg d={UI_ICONS.zoomOut} />
-        </button>
-        <span className="canvas-toolbar__zoom">{Math.round(zoom * 100)}%</span>
-        <button className="icon-btn" onClick={() => setZoom(zoom + 0.1)} title="Zoom in">
-          <Svg d={UI_ICONS.zoomIn} />
-        </button>
+        <span className="canvas-toolbar__zoom-group">
+          <button className="icon-btn" onClick={() => setZoom(zoom - 0.1)} title="Zoom out">
+            <Svg d={UI_ICONS.zoomOut} />
+          </button>
+          <span className="canvas-toolbar__zoom">{Math.round(zoom * 100)}%</span>
+          <button className="icon-btn" onClick={() => setZoom(zoom + 0.1)} title="Zoom in">
+            <Svg d={UI_ICONS.zoomIn} />
+          </button>
+        </span>
         <button className="icon-btn" onClick={onFit} title={`Fit ${device.name} to view`}>
           <Svg d={UI_ICONS.fit} />
         </button>
