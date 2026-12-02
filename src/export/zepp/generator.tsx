@@ -560,6 +560,13 @@ export async function generateZeppProject(
         }
         const negName = `fontimg/${idx}/neg.png`;
         files[`${assetsDir}/${negName}`] = await renderGlyph('-');
+        // Humidity always reads "NN%" in the editor: TEXT_IMG draws its unit from an image, so ship a "%" glyph.
+        let pctName: string | undefined;
+        if (el.source === 'humidity') {
+          pctName = `fontimg/${idx}/pct.png`;
+          files[`${assetsDir}/${pctName}`] = await renderGlyphToPng(
+            '%', Math.round(glyphW * 1.6), glyphH, el.fontFamily, el.fontWeight, fontSize, el.color);
+        }
         layers.push({
           kind: 'textImg',
           x: Math.round(el.x - el.width / 2),
@@ -570,6 +577,7 @@ export async function generateZeppProject(
           fontArray,
           negImage: negName,
           ...(el.source === 'weather' ? { unitEn: '°C', imperialUnitEn: '°F' } : {}),
+          ...(pctName ? { unitEn: pctName, imperialUnitEn: pctName } : {}),
           dataType: el.source === 'humidity' ? 'HUMIDITY' : el.source === 'uvIndex' ? 'UVI' : 'WEATHER_CURRENT',
           aod,
         });
