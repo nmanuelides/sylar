@@ -308,6 +308,23 @@ WatchFace({
         return
       }
 
+      if (l.kind === 'levelImg') {
+        if (l.dataType && ui.data_type && ui.data_type[l.dataType] != null) {
+          // firmware-bound: the system picks the frame from the live value
+          ui.createWidget(ui.widget.IMG_LEVEL, {
+            x: l.x, y: l.y, image_array: l.frames, image_length: l.frames.length,
+            type: ui.data_type[l.dataType], show_level: level(l.aod),
+          })
+          return
+        }
+        const w = ui.createWidget(ui.widget.IMG, { x: l.x, y: l.y, src: l.frames[0], show_level: level(l.aod) })
+        updaters.push(() => {
+          const f = Math.max(0, Math.min(1, sourceVal(l.source).frac))
+          try { w.setProperty(ui.prop.SRC, l.frames[Math.round(f * (l.frames.length - 1))]) } catch (e) { /* ignore */ }
+        })
+        return
+      }
+
       if (l.kind === 'arc') {
         const w = ui.createWidget(ui.widget.ARC_PROGRESS, {
           center_x: l.cx, center_y: l.cy, radius: l.r,

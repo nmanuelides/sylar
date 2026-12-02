@@ -10,7 +10,7 @@ import type {
 import { getDevice } from '@/data/devices';
 import { WEATHER_CONDITIONS } from '@/data/icons';
 import { PREVIEW_DATA } from '@/store/liveDataStore';
-import { resolvePivot } from '@/lib/geometry';
+import { describeArc, resolvePivot } from '@/lib/geometry';
 import { slugify } from '@/lib/download';
 import { hasPartialShadowSupport, isLiveText, supportsShadow } from '@/lib/elementClassification';
 import { DEFAULT_LANGUAGE, MONTH_NAMES, WEEKDAY_NAMES } from '@/lib/i18n';
@@ -77,6 +77,12 @@ interface TextSpec {
   showUnit?: boolean;
   /** forecast sources: day index (0 = today) */
   offset?: number;
+}
+
+/** Arc drawn as N pre-rendered fill frames (Zepp ARC_PROGRESS can only fill clockwise) */
+interface LevelImgSpec {
+  x: number; y: number; frames: string[]; source: DataSource; aod: boolean;
+  dataType?: 'HUMIDITY' | 'UVI';
 }
 
 interface ArcSpec {
@@ -148,6 +154,7 @@ interface RotatorSpec {
 type LayerSpec =
   | ({ kind: 'bg'; path: string; aod: boolean })
   | ({ kind: 'arc' } & ArcSpec)
+  | ({ kind: 'levelImg' } & LevelImgSpec)
   | ({ kind: 'bar' } & BarSpec)
   | ({ kind: 'text' } & TextSpec)
   | ({ kind: 'textImg' } & TextImgSpec)
@@ -699,7 +706,59 @@ export async function generateZeppProject(
       if (el.type === 'progressBar') {
         if (isBaked(el)) segment.push(el);
         await flushSegment(segIndex === 0);
-        if (el.variant === 'circular') {
+        if (el.variant === 'circular' && el.reverse) {
+          // Counterclockwise fill: Zepp ARC_PROGRESS always runs clockwise from start_angle (an end
+          // angle below the start wraps the long way round), so bake one PNG per fill level instead.
+          const r = Math.min(el.width, el.height) / 2 - el.thickness / 2;
+          const sweep = Math.max(10, Math.min(360, el.sweep));
+          const half = el.thickness / 2 + 1;
+          const xs: number[] = [];
+          const ys: number[] = [];
+          for (let i = 0; i <= 90; i++) {
+            const t = ((el.startAngle + (sweep * i) / 90) * Math.PI) / 180;
+            for (const rr of [r - half, r + half]) {
+              xs.push(el.x + rr * Math.sin(t));
+              ys.push(el.y - rr * Math.cos(t));
+            }
+          }
+          const x0 = Math.floor(Math.min(...xs) - (el.rounded ? half : 0));
+          const y0 = Math.floor(Math.min(...ys) - (el.rounded ? half : 0));
+          const fw = Math.ceil(Math.max(...xs) + (el.rounded ? half : 0)) - x0;
+          const fh = Math.ceil(Math.max(...ys) + (el.rounded ? half : 0)) - y0;
+          const n = 21;
+          const dir = `level/${aod ? 'aod' : 'n'}${layers.length}`;
+          const frames: string[] = [];
+          for (let k = 0; k < n; k++) {
+            const f = k / (n - 1);
+            const name = `${dir}/${k}.png`;
+            frames.push(name);
+            files[`${assetsDir}/${name}`] =
+              k === 0
+                ? blankPng()
+                : await renderNodeToPng(
+                    <svg width={fw} height={fh} viewBox={`${x0} ${y0} ${fw} ${fh}`} xmlns="http://www.w3.org/2000/svg">
+                      <path
+                        d={describeArc(el.x, el.y, r, el.startAngle + sweep * (1 - f), el.startAngle + sweep)}
+                        fill="none"
+                        stroke={el.fillColor}
+                        strokeWidth={el.thickness}
+                        strokeLinecap={el.rounded ? 'round' : 'butt'}
+                      />
+                    </svg>,
+                    fw,
+                    fh,
+                  );
+          }
+          layers.push({
+            kind: 'levelImg',
+            x: x0,
+            y: y0,
+            frames,
+            source: el.source,
+            aod,
+            ...(el.source === 'humidity' ? { dataType: 'HUMIDITY' as const } : el.source === 'uvIndex' ? { dataType: 'UVI' as const } : {}),
+          });
+        } else if (el.variant === 'circular') {
           const r = Math.min(el.width, el.height) / 2 - el.thickness / 2;
           layers.push({
             kind: 'arc',
@@ -709,9 +768,8 @@ export async function generateZeppProject(
             width: Math.round(el.thickness),
             color: cssToZeppColor(el.fillColor),
             // Zepp arcs: 0° = 3 o'clock; Sylar: 0° = 12 o'clock → shift -90
-            // reverse: Zepp draws from start_angle to end_angle, counterclockwise when end < start
-            start: el.startAngle - 90 + (el.reverse ? Math.max(10, Math.min(360, el.sweep)) : 0),
-            end: el.startAngle - 90 + (el.reverse ? 0 : Math.max(10, Math.min(360, el.sweep))),
+            start: el.startAngle - 90,
+            end: el.startAngle - 90 + Math.max(10, Math.min(360, el.sweep)),
             source: el.source,
             rounded: el.rounded,
             aod,
