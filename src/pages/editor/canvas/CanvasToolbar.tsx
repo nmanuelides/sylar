@@ -48,7 +48,7 @@ export function CanvasToolbar({ onFit }: { onFit: () => void }) {
         >
           {devicesForBrand(device.brand).map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name} · {d.screen} {d.width}×{d.height}
+              {d.name} · {d.width}×{d.height}
             </option>
           ))}
         </select>
@@ -61,7 +61,7 @@ export function CanvasToolbar({ onFit }: { onFit: () => void }) {
         </span>
         {variants.length > 0 && (
           <select
-            className="canvas-toolbar__device"
+            className="canvas-toolbar__variant"
             value={previewVariantId ?? ''}
             onChange={(e) => setPreviewVariant(e.target.value || null)}
             title="Preview color variant"
