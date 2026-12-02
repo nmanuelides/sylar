@@ -53,11 +53,28 @@ VITE_BUILD_SERVER_URL=http://YOUR_SERVER:8787
 | `ZEUS_CMD`   | `zeus`             | zeus CLI command (absolute path if needed)       |
 | `PUBLIC_URL` | request host (or `RENDER_EXTERNAL_URL` on Render) | HTTPS base phones use to download packages (QRs) |
 
+## Garmin (Connect IQ) builds
+
+The Docker image includes Java and the public Linux Connect IQ SDK. Garmin's device
+files aren't public, so at startup the server clones them from the private repo
+`nmanuelides/sylar-garmin-devices` into `~/.Garmin/ConnectIQ/Devices`.
+
+| Var                    | Purpose                                                                   |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `GARMIN_DEVICES_TOKEN` | GitHub token with read access (Contents) to the private devices repo       |
+| `GARMIN_DEVICES_REPO`  | Defaults to `nmanuelides/sylar-garmin-devices`                             |
+| `GARMIN_DEV_KEY`       | base64 of the DER developer key. Keep it stable or each build installs as a new app |
+
+New watch: download it in the SDK Manager, copy its folder from
+`%APPDATA%\Garmin\ConnectIQ\Devices` into the devices repo, push, and restart the server.
+`GET /api/health` lists the devices the server has.
+
 ## API
 
 - `POST /api/build?mode=qr` — body: exported project zip (`application/zip`) → `{ url, size }` with a `zpkd1://` install URL
 - `POST /api/build?mode=file` — same body → `{ url, size }` (hosted `.zab` bundle)
-- `GET /dl/<id>.zpk|.zab` — compiled packages (kept ~1 hour)
+- `POST /api/build-garmin?device=<ciqProduct>` — body: Connect IQ export zip → `{ url, size }` (hosted `.prg`)
+- `GET /dl/<id>.zpk|.zab|.prg` — compiled packages (kept ~1 hour)
 - `GET /api/health` — liveness probe
 
 ## Troubleshooting

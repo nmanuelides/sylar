@@ -10,6 +10,13 @@
  *   PORT        (default 8787)
  *   ZEUS_CMD    (default "zeus"; e.g. absolute path to zeus.cmd on Windows)
  *   PUBLIC_URL  (optional; base URL phones can reach — defaults to the request host)
+ *
+ * Garmin Connect IQ builds (POST /api/build-garmin):
+ *   CIQ_SDK_HOME          Connect IQ SDK folder (set by the Dockerfile)
+ *   GARMIN_DEVICES_TOKEN  GitHub token that can read the private device-files repo
+ *   GARMIN_DEVICES_REPO   (default "nmanuelides/sylar-garmin-devices")
+ *   GARMIN_DEV_KEY        base64 of the DER developer key; keep it stable so
+ *                         rebuilds replace the face on the watch
  */
 const express = require('express');
 const { unzipSync } = require('fflate');
@@ -178,7 +185,121 @@ function extractZpk(zabPath, resolution) {
   return Buffer.from(bundle[entry.name]);
 }
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+/* ------------------------------ Garmin --------------------------------- */
+
+const CIQ_SDK_HOME = process.env.CIQ_SDK_HOME;
+const IS_WIN = process.platform === 'win32';
+// Where monkeyc looks for device files (the SDK Manager's folder on Windows)
+const CIQ_DEVICES = IS_WIN
+  ? path.join(process.env.APPDATA || '', 'Garmin', 'ConnectIQ', 'Devices')
+  : path.join(os.homedir(), '.Garmin', 'ConnectIQ', 'Devices');
+// Outside ROOT so cleanupOld() never deletes it
+const CIQ_KEY = path.join(os.tmpdir(), 'sylar-ciq-developer-key.der');
+
+/** Clones the private device-files repo into ~/.Garmin/ConnectIQ/Devices (where monkeyc looks). */
+function setupGarmin() {
+  if (!CIQ_SDK_HOME) return;
+  if (process.env.GARMIN_DEV_KEY) {
+    fs.writeFileSync(CIQ_KEY, Buffer.from(process.env.GARMIN_DEV_KEY, 'base64'));
+  } else {
+    // Works, but a new key per restart means the watch sees each build as a new app.
+    console.warn('GARMIN_DEV_KEY not set — using a temporary developer key');
+    const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 4096 });
+    fs.writeFileSync(CIQ_KEY, privateKey.export({ type: 'pkcs8', format: 'der' }));
+  }
+  const token = process.env.GARMIN_DEVICES_TOKEN;
+  if (!token) {
+    if (!fs.existsSync(CIQ_DEVICES)) console.warn('GARMIN_DEVICES_TOKEN not set — Garmin builds unavailable');
+    return;
+  }
+  const repo = process.env.GARMIN_DEVICES_REPO || 'nmanuelides/sylar-garmin-devices';
+  const checkout = path.join(ROOT, 'ciq-devices');
+  fs.rmSync(checkout, { recursive: true, force: true });
+  execFile(
+    'git',
+    ['clone', '--depth', '1', `https://x-access-token:${token}@github.com/${repo}.git`, checkout],
+    { timeout: 5 * 60 * 1000 },
+    (err) => {
+      if (err) {
+        console.error('Garmin device files clone failed:', err.message.replace(token, '***'));
+        return;
+      }
+      fs.rmSync(CIQ_DEVICES, { recursive: true, force: true });
+      fs.mkdirSync(path.dirname(CIQ_DEVICES), { recursive: true });
+      fs.cpSync(path.join(checkout, 'Devices'), CIQ_DEVICES, { recursive: true });
+      fs.rmSync(checkout, { recursive: true, force: true });
+      console.log(`Garmin devices ready: ${fs.readdirSync(CIQ_DEVICES).join(', ')}`);
+    },
+  );
+}
+
+function runMonkeyc(cwd, device, out) {
+  return new Promise((resolve, reject) => {
+    execFile(
+      path.join(CIQ_SDK_HOME, 'bin', IS_WIN ? 'monkeyc.bat' : 'monkeyc'),
+      ['-f', 'monkey.jungle', '-d', device, '-y', CIQ_KEY, '-o', out, '-r', '-w'],
+      { cwd, timeout: 5 * 60 * 1000, maxBuffer: 8 * 1024 * 1024, shell: IS_WIN, windowsHide: true },
+      (err, stdout, stderr) => {
+        const log = `${stdout}\n${stderr}`.trim();
+        if (!err && fs.existsSync(out)) return resolve(log);
+        reject(new Error(`monkeyc failed:\n${log.slice(-3000)}`));
+      },
+    );
+  });
+}
+
+app.post('/api/build-garmin', async (req, res) => {
+  cleanupOld();
+  const device = String(req.query.device || '');
+  if (!/^[a-z0-9]+$/.test(device)) return res.status(400).json({ error: 'Missing ?device=' });
+  if (!CIQ_SDK_HOME) return res.status(503).json({ error: 'Connect IQ SDK not installed on this server' });
+  if (!fs.existsSync(path.join(CIQ_DEVICES, device))) {
+    return res.status(503).json({
+      error: `Device "${device}" isn't available on the build server yet (add it to the Garmin devices repo).`,
+    });
+  }
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ error: 'Send the exported Connect IQ zip as application/zip' });
+  }
+  const id = crypto.randomBytes(8).toString('hex');
+  const projectDir = path.join(ROOT, id);
+  try {
+    const entries = unzipSync(new Uint8Array(req.body));
+    for (const [name, data] of Object.entries(entries)) {
+      if (name.includes('..')) continue;
+      const target = path.join(projectDir, name);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      if (!name.endsWith('/')) fs.writeFileSync(target, data);
+    }
+    console.log(`[${id}] garmin build for ${device}…`);
+    const artifactName = `${id}.prg`;
+    const out = path.join(ARTIFACTS, artifactName);
+    await runMonkeyc(projectDir, device, out);
+    const base = (
+      process.env.PUBLIC_URL ||
+      process.env.RENDER_EXTERNAL_URL ||
+      `${req.protocol}://${req.get('host')}`
+    ).replace(/\/$/, '');
+    const url = `${base}/dl/${artifactName}`;
+    console.log(`[${id}] done → ${url}`);
+    res.json({ url, size: fs.statSync(out).size });
+  } catch (err) {
+    console.error(`[${id}] failed:`, err.message);
+    res.status(500).json({ error: err.message });
+  } finally {
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  }
+});
+
+app.get('/api/health', (_req, res) =>
+  res.json({
+    ok: true,
+    garmin: {
+      sdk: !!CIQ_SDK_HOME,
+      devices: fs.existsSync(CIQ_DEVICES) ? fs.readdirSync(CIQ_DEVICES) : [],
+    },
+  }),
+);
 
 app.post('/api/build', async (req, res) => {
   cleanupOld();
@@ -239,6 +360,8 @@ app.get('/dl/:file', (req, res) => {
   res.type('application/octet-stream');
   res.download(p, file);
 });
+
+setupGarmin();
 
 app.listen(PORT, () => {
   console.log(`Sylar build server on http://0.0.0.0:${PORT} (zeus: ${ZEUS_CMD})`);

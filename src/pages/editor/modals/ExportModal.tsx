@@ -61,10 +61,12 @@ export function ExportModal() {
         ? 'Compiling…'
         : `Rendering… (${installState.current}/${installState.total})`;
   const [exportWarnings, setExportWarnings] = useState<string[]>([]);
-  // The build server only compiles Zepp OS packages — Garmin projects export source only.
-  const buildServer = isGarmin
-    ? undefined
-    : (import.meta.env.VITE_BUILD_SERVER_URL as string | undefined)?.replace(/\/$/, '');
+  const buildServerUrl = (import.meta.env.VITE_BUILD_SERVER_URL as string | undefined)?.replace(
+    /\/$/,
+    '',
+  );
+  // Zepp-only flows (Install + QR); Garmin projects use buildGarmin below.
+  const buildServer = isGarmin ? undefined : buildServerUrl;
   const [garminStep, setGarminStep] = useState<string | null>(null);
 
   const exportGarmin = async () => {
@@ -85,6 +87,47 @@ export function ExportModal() {
       toast(`Export failed: ${err instanceof Error ? err.message : 'unknown'}`, 'error');
     } finally {
       setGarminStep(null);
+    }
+  };
+
+  const [garminBuild, setGarminBuild] = useState<string | null>(null);
+  const [garminError, setGarminError] = useState<string | null>(null);
+
+  /** Compiles on the build server (Connect IQ SDK) and downloads the .prg. */
+  const buildGarmin = async () => {
+    if (!buildServerUrl || !device.ciqProduct) return;
+    setGarminBuild('Rendering…');
+    setGarminError(null);
+    setExportWarnings([]);
+    try {
+      const { zip, warnings } = await generateGarminProject(project, (label) => setGarminBuild(label));
+      setExportWarnings(warnings);
+      setGarminBuild('Compiling…');
+      const res = await fetch(`${buildServerUrl}/api/build-garmin?device=${device.ciqProduct}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/zip' },
+        body: zip as unknown as BodyInit,
+      });
+      if (!res.ok) {
+        const detail = await res.json().catch(() => ({ error: res.statusText }));
+        throw new Error(detail.error ?? res.statusText);
+      }
+      const { url } = (await res.json()) as { url: string };
+      setGarminBuild('Downloading…');
+      const prg = await fetch(url).then((r) => {
+        if (!r.ok) throw new Error(`download failed (${r.status})`);
+        return r.blob();
+      });
+      const blobUrl = URL.createObjectURL(prg);
+      downloadDataUrl(blobUrl, `${slugify(project.name)}.prg`);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      toast('Watch face built — copy the .prg to GARMIN/APPS on the watch', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'unknown';
+      setGarminError(msg);
+      toast(`Garmin build failed: ${msg.split('\n')[0]}`, 'error');
+    } finally {
+      setGarminBuild(null);
     }
   };
 
@@ -227,6 +270,7 @@ export function ExportModal() {
           </button>
         </div>
         {isGarmin ? (
+        <>
         <div className="export__row export__row--primary">
           <div>
             <h4>Connect IQ project (.zip)</h4>
@@ -241,6 +285,24 @@ export function ExportModal() {
             {garminStep ?? 'Connect IQ'}
           </button>
         </div>
+        {buildServerUrl && (
+          <div className="export__row export__row--primary">
+            <div>
+              <h4>Build for watch (.prg)</h4>
+              <p>
+                Compiles the watch face for {device.name}. Connect the watch by USB and copy the
+                downloaded <code>.prg</code> into <code>GARMIN/APPS</code>, then unplug and pick the
+                face on the watch.
+              </p>
+            </div>
+            <button className="btn btn--primary" disabled={garminBuild !== null} onClick={buildGarmin}>
+              <Svg d={UI_ICONS.export} size={13} />
+              {garminBuild ?? 'Build'}
+            </button>
+          </div>
+        )}
+        {garminError && <pre className="export__note export__error">{garminError}</pre>}
+        </>
         ) : (
         <div className="export__row export__row--primary">
           <div>
