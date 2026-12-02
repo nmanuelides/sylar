@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toPng, getFontEmbedCSS } from 'html-to-image';
 import { loadedFontFamilies } from '@/data/fonts';
+import { recolorImageData, type ColorVariant } from '@/lib/colorVariants';
 
 export function dataUrlToBytes(dataUrl: string): Uint8Array {
   const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
@@ -182,16 +183,13 @@ async function toCanvas(bytes: Uint8Array): Promise<HTMLCanvasElement> {
   return c;
 }
 
-/** Re-renders a PNG through a CSS filter string (e.g. hue-rotate/saturate), keeping alpha. */
-export async function filterPng(bytes: Uint8Array, filter: string): Promise<Uint8Array> {
-  const bmp = await createImageBitmap(new Blob([bytes as unknown as BlobPart], { type: 'image/png' }));
-  const c = document.createElement('canvas');
-  c.width = bmp.width;
-  c.height = bmp.height;
+/** Re-tints a PNG with a color variant (same math as the editor preview), keeping alpha. */
+export async function recolorPng(bytes: Uint8Array, v: ColorVariant): Promise<Uint8Array> {
+  const c = await toCanvas(bytes);
   const ctx = c.getContext('2d')!;
-  ctx.filter = filter;
-  ctx.drawImage(bmp, 0, 0);
-  bmp.close();
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  recolorImageData(img.data, v);
+  ctx.putImageData(img, 0, 0);
   return dataUrlToBytes(c.toDataURL('image/png'));
 }
 

@@ -209,3 +209,9 @@
     background: $accent-bright;
   }
 }
+
+.preview__variants {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}

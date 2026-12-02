@@ -12,8 +12,8 @@ import { WatchfaceSVG } from '@/components/watchface/WatchfaceSVG';
 import { ElementRenderer, FONT_HEIGHT_RATIO } from '@/components/watchface/renderers';
 import { ShadowDefs, effectiveShadows, shadowFilterMargin } from '@/components/watchface/shadows';
 import { resolveElementGradients } from '@/components/watchface/gradientDefs';
-import { cropTransparent, filterPng, renderGlyphSet, renderNodeToPng } from '@/export/zepp/rasterize';
-import { cssFilterOf, filterColor } from '@/lib/colorVariants';
+import { cropTransparent, recolorPng, renderGlyphSet, renderNodeToPng } from '@/export/zepp/rasterize';
+import { filterColor } from '@/lib/colorVariants';
 import {
   complicationSource,
   cssToZeppColor,
@@ -517,7 +517,7 @@ export async function generateGarminProject(
       const ids: string[] = [];
       for (const [k, v] of variants.entries()) {
         const id = `${b.id}_v${k + 1}`;
-        addBitmap(id, await filterPng(src, cssFilterOf(v)));
+        addBitmap(id, await recolorPng(src, v));
         ids.push(`Rez.Drawables.${id}`);
       }
       variantMap.push(`Rez.Drawables.${b.id} => [${ids.join(', ')}]`);

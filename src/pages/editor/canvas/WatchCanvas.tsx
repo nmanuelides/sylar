@@ -1,7 +1,7 @@
 import { useId, useRef } from 'react';
 import type { WatchElement } from '@/types/watchface';
 import { getDevice } from '@/data/devices';
-import { cssFilterOf } from '@/lib/colorVariants';
+import { variantFilterSvg } from '@/lib/colorVariants';
 import { getLibraryItem } from '@/data/library';
 import {
   selectBackground,
@@ -118,7 +118,7 @@ export function WatchCanvas() {
       style={{
         width: device.width * zoom,
         height: device.height * zoom,
-        filter: previewVariant ? cssFilterOf(previewVariant) : undefined,
+        filter: previewVariant ? 'url(#sylar-variant-preview)' : undefined,
       }}
       onDragOver={(e) => {
         if (
@@ -130,6 +130,15 @@ export function WatchCanvas() {
       }}
       onDrop={onDrop}
     >
+      {previewVariant && (
+        <svg
+          width="0"
+          height="0"
+          style={{ position: 'absolute' }}
+          aria-hidden
+          dangerouslySetInnerHTML={{ __html: `<defs>${variantFilterSvg('sylar-variant-preview', previewVariant)}</defs>` }}
+        />
+      )}
       <svg
         viewBox={`0 0 ${device.width} ${device.height}`}
         width={device.width * zoom}
