@@ -249,7 +249,7 @@ function sourceVal(source, offset) {
         return { text: v == null ? '--' : '' + v, frac: (v || 0) / 20, unit: ' FL' }
       }
       case 'forecastDay': {
-        const dow = time ? (time.getDay() + offset) % 7 : 0 // Zepp: 1=Mon..7=Sun; WEEK[0]=SUN
+        const dow = time ? (((time.getDay() + offset) % 7) + 7) % 7 : 0 // Zepp: 1=Mon..7=Sun; WEEK[0]=SUN
         return { text: WEEK[dow], frac: (dow || 7) / 7, unit: '' }
       }
       case 'forecastHigh': case 'forecastLow': {
@@ -333,6 +333,7 @@ WatchFace({
           corner_flag: l.rounded ? 0 : 3, // on-watch: 0 = both ends round, 3 = both square
           show_level: level(l.aod),
         })
+        if (l.source === 'second') needSeconds = true
         updaters.push(() => {
           const pct = Math.round(Math.max(0, Math.min(1, sourceVal(l.source).frac)) * 100)
           try { w.setProperty(ui.prop.LEVEL, pct) } catch (e) {

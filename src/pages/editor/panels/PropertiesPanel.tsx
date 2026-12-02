@@ -576,7 +576,7 @@ function ElementProperties({ el }: { el: WatchElement }) {
             <NumberField
               label="Day (0 = today)"
               value={el.dayOffset ?? 0}
-              min={0}
+              min={el.source === 'forecastDay' ? -6 : 0}
               max={6}
               onStart={commit}
               onChange={(v) => patch({ dayOffset: Math.round(v) })}
