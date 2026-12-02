@@ -8,6 +8,7 @@ import { PREVIEW_DATA } from '@/store/liveDataStore';
 import { toast } from '@/store/toastStore';
 import { downloadDataUrl, downloadJson, slugify } from '@/lib/download';
 import { generateZeppProject } from '@/export/zepp/generator';
+import { generateGarminProject } from '@/export/garmin/generator';
 import { WatchfaceSVG } from '@/components/watchface/WatchfaceSVG';
 import { Modal, Svg, UI_ICONS } from '@/components/common/Ui';
 import './modals.scss';
@@ -17,6 +18,7 @@ export function ExportModal() {
   const setOpen = useEditor((s) => s.setExportOpen);
   const project = useEditor((s) => s.project);
   const device = getDevice(project.deviceId);
+  const isGarmin = device.brand === 'garmin';
   const normalRef = useRef<HTMLDivElement>(null);
   const aodRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -59,10 +61,32 @@ export function ExportModal() {
         ? 'Compiling…'
         : `Rendering… (${installState.current}/${installState.total})`;
   const [exportWarnings, setExportWarnings] = useState<string[]>([]);
-  const buildServer = (import.meta.env.VITE_BUILD_SERVER_URL as string | undefined)?.replace(
-    /\/$/,
-    '',
-  );
+  // The build server only compiles Zepp OS packages — Garmin projects export source only.
+  const buildServer = isGarmin
+    ? undefined
+    : (import.meta.env.VITE_BUILD_SERVER_URL as string | undefined)?.replace(/\/$/, '');
+  const [garminStep, setGarminStep] = useState<string | null>(null);
+
+  const exportGarmin = async () => {
+    setGarminStep('Preparing…');
+    setExportWarnings([]);
+    try {
+      const { zip, filename, warnings } = await generateGarminProject(project, (label) =>
+        setGarminStep(label),
+      );
+      setExportWarnings(warnings);
+      const url = URL.createObjectURL(
+        new Blob([zip as unknown as BlobPart], { type: 'application/zip' }),
+      );
+      downloadDataUrl(url, filename);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast('Connect IQ project exported', 'success');
+    } catch (err) {
+      toast(`Export failed: ${err instanceof Error ? err.message : 'unknown'}`, 'error');
+    } finally {
+      setGarminStep(null);
+    }
+  };
 
   const installOnWatch = async () => {
     if (!buildServer) return;
@@ -202,6 +226,22 @@ export function ExportModal() {
             PNG
           </button>
         </div>
+        {isGarmin ? (
+        <div className="export__row export__row--primary">
+          <div>
+            <h4>Connect IQ project (.zip)</h4>
+            <p>
+              Monkey C watch face source for {device.name}. Build it with the Connect IQ SDK
+              (<code>monkeyc</code>) and copy the <code>.prg</code> to <code>GARMIN/APPS</code> over
+              USB — see the README inside.
+            </p>
+          </div>
+          <button className="btn btn--primary" disabled={garminStep !== null} onClick={exportGarmin}>
+            <Svg d={UI_ICONS.watch} size={13} />
+            {garminStep ?? 'Connect IQ'}
+          </button>
+        </div>
+        ) : (
         <div className="export__row export__row--primary">
           <div>
             <h4>Zepp OS project (.zip)</h4>
@@ -216,6 +256,7 @@ export function ExportModal() {
             {zeppStep ?? 'Zepp OS'}
           </button>
         </div>
+        )}
         {buildServer ? (
           <div className="export__row export__row--primary">
             <div>
@@ -258,7 +299,7 @@ export function ExportModal() {
             </span>
           </div>
         )}
-        {!buildServer && (
+        {!buildServer && !isGarmin && (
           <p className="export__note">
             Tip: run the bundled build server (see <code>server/README.md</code>) and set{' '}
             <code>VITE_BUILD_SERVER_URL</code> to get a one-click “Install on watch” QR here.

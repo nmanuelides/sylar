@@ -1,4 +1,4 @@
-import { DEVICES, getDevice } from '@/data/devices';
+import { devicesForBrand, getDevice } from '@/data/devices';
 import { useEditor } from '@/store/editorStore';
 import { Svg, Switch, UI_ICONS } from '@/components/common/Ui';
 
@@ -43,7 +43,7 @@ export function CanvasToolbar({ onFit }: { onFit: () => void }) {
           value={project.deviceId}
           onChange={(e) => setDevice(e.target.value)}
         >
-          {DEVICES.map((d) => (
+          {devicesForBrand(device.brand).map((d) => (
             <option key={d.id} value={d.id}>
               {d.name} · {d.screen} {d.width}×{d.height}
             </option>

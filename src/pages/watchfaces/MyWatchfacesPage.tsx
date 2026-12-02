@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { ProjectSummary } from '@/types/watchface';
-import { DEVICES, getDevice } from '@/data/devices';
+import type { DeviceBrand, ProjectSummary } from '@/types/watchface';
+import { BRANDS, devicesForBrand, getDevice } from '@/data/devices';
 import { createProject, useEditor } from '@/store/editorStore';
 import {
   deleteProject,
@@ -28,7 +28,14 @@ function NewWatchfaceModal({
   const navigate = useNavigate();
   const setProject = useEditor((s) => s.setProject);
   const [name, setName] = useState('My watchface');
-  const [deviceId, setDeviceId] = useState(DEVICES[0].id);
+  const [brand, setBrand] = useState<DeviceBrand>('amazfit');
+  const devices = devicesForBrand(brand);
+  const [deviceId, setDeviceId] = useState(devices[0].id);
+
+  const pickBrand = (b: DeviceBrand) => {
+    setBrand(b);
+    setDeviceId(devicesForBrand(b)[0].id);
+  };
 
   const createNew = async () => {
     const project = createProject(deviceId, name.trim() || 'My watchface');
@@ -49,10 +56,27 @@ function NewWatchfaceModal({
           <span>Name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </label>
+        <div className="new-face__field">
+          <span>Brand</span>
+          <div className="new-face__brands" role="radiogroup" aria-label="Brand">
+            {BRANDS.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                role="radio"
+                aria-checked={brand === b.id}
+                className={'new-face__brand' + (brand === b.id ? ' new-face__brand--active' : '')}
+                onClick={() => pickBrand(b.id)}
+              >
+                {b.name}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="new-face__field">
           <span>Device</span>
           <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-            {DEVICES.map((d) => (
+            {devices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name} · {d.screen} · {d.width}×{d.height}
               </option>

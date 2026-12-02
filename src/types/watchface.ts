@@ -2,8 +2,11 @@ import type { Language } from '@/lib/i18n';
 
 export type DeviceShape = 'round' | 'rect';
 
+export type DeviceBrand = 'amazfit' | 'garmin';
+
 export interface Device {
   id: string;
+  brand: DeviceBrand;
   name: string;
   screen: string;
   width: number;
@@ -12,6 +15,8 @@ export interface Device {
   cornerRadius?: number;
   /** Device display name in the Zepp OS toolchain (zeus -t), when different from name */
   zeppName?: string;
+  /** Connect IQ product id (manifest.xml <iq:product id>), Garmin devices only */
+  ciqProduct?: string;
 }
 
 export type DataSource =

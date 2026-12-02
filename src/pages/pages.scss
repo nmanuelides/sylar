@@ -204,6 +204,33 @@
     }
   }
 
+  &__brands {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  &__brand {
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.03);
+    color: $text-2;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+
+    &:hover {
+      color: $accent-bright;
+    }
+
+    &--active {
+      color: $accent-bright;
+      border-color: rgba(79, 195, 255, 0.6);
+      background: rgba(79, 195, 255, 0.1);
+    }
+  }
+
   &__create {
     margin-top: 4px;
   }

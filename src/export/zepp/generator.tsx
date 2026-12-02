@@ -148,7 +148,7 @@ type LayerSpec =
   | ({ kind: 'rotator' } & RotatorSpec);
 
 /** '#rrggbb' / '#rgb' / 'rgb(a)(...)' → 0xRRGGBB (alpha dropped) */
-function cssToZeppColor(css: string): number {
+export function cssToZeppColor(css: string): number {
   let hex = css.trim();
   if (isGradientValue(hex)) {
     const spec = decodeGradient(hex);
@@ -166,13 +166,13 @@ function cssToZeppColor(css: string): number {
   return 0xffffff;
 }
 
-const isHandLike = (el: WatchElement): boolean => el.type === 'hand' || !!el.rotateWith;
+export const isHandLike = (el: WatchElement): boolean => el.type === 'hand' || !!el.rotateWith;
 
-const isLiveWeather = (el: WatchElement): boolean =>
+export const isLiveWeather = (el: WatchElement): boolean =>
   el.type === 'weatherIcon' && el.condition === 'live' && !el.rotateWith;
 
 /** Elements baked into the static background (chrome of dynamic ones included via staticOnly) */
-const isBaked = (el: WatchElement): boolean =>
+export const isBaked = (el: WatchElement): boolean =>
   !isHandLike(el) && !isLiveText(el) && !isLiveWeather(el);
 
 // Elements that create at least one native live-updating widget on the watch,
@@ -207,7 +207,7 @@ function countBakeSegments(elements: WatchElement[]): number {
   return count;
 }
 
-function complicationSource(kind: ComplicationElement['kind']): DataSource {
+export function complicationSource(kind: ComplicationElement['kind']): DataSource {
   return kind === 'weather' ? 'weather' : (kind as DataSource);
 }
 

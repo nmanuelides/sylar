@@ -8,7 +8,7 @@ import {
   useEditor,
   type AlignKind,
 } from '@/store/editorStore';
-import { DEVICES, getDevice } from '@/data/devices';
+import { devicesForBrand, getDevice } from '@/data/devices';
 import { nearestWeight, weightsFor } from '@/data/fonts';
 import { WEATHER_CONDITIONS } from '@/data/icons';
 import { DATA_SOURCES } from '@/lib/time';
@@ -1255,7 +1255,7 @@ function CanvasProperties() {
         <SelectField
           label="Device"
           value={project.deviceId}
-          options={DEVICES.map((d) => ({ value: d.id, label: `${d.name} (${d.width}×${d.height})` }))}
+          options={devicesForBrand(device.brand).map((d) => ({ value: d.id, label: `${d.name} (${d.width}×${d.height})` }))}
           onChange={(v) => setDevice(v)}
         />
         <SelectField
