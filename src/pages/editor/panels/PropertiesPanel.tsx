@@ -167,6 +167,7 @@ function ElementProperties({ el }: { el: WatchElement }) {
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const elements = useEditor(selectCurrentElements);
+  const isGarmin = useEditor((s) => getDevice(s.project.deviceId).brand === 'garmin');
   // Matches the tick-marks renderer's `r * 0.16` base font size (renderers.tsx)
   // so the "Text size" field can show/set the label's actual on-canvas px.
   const labelBaseSize = (Math.min(el.width, el.height) / 2) * 0.16;
@@ -595,6 +596,22 @@ function ElementProperties({ el }: { el: WatchElement }) {
               live-updating text as a bare native widget with a solid color only.
             </p>
           )}
+        </FieldGroup>
+      )}
+
+      {isGarmin && (el.type === 'number' || el.type === 'progressBar' || el.type === 'icon') && (
+        <FieldGroup title="Configurable slot">
+          <TextField
+            label="Slot name"
+            value={el.slot ?? ''}
+            onStart={commit}
+            onChange={(v) => patch({ slot: v.trim() ? v : undefined })}
+          />
+          <p className="props__note">
+            Give the value, ring and icon of one complication the same slot name (e.g. “Left”). On
+            the watch, the wearer picks what it shows from the watch face's Settings (or the
+            Connect IQ app); this element's current source is the default.
+          </p>
         </FieldGroup>
       )}
 

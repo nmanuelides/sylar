@@ -20,7 +20,8 @@ import {
   isHandLike,
   isLiveWeather,
 } from '@/export/zepp/generator';
-import { APP_MC, VIEW_MC } from './runtime';
+import { APP_MC, SETTINGS_MC, VIEW_MC } from './runtime';
+import { SLOT_OPTIONS, collectSlots, iconPathOf, settingsResources } from './slots';
 
 export interface GarminExportResult {
   zip: Uint8Array;
@@ -97,10 +98,14 @@ export async function generateGarminProject(
     return { rez: id };
   };
 
+  const slots = collectSlots([...project.normal, ...project.aod], warnings);
+  const slotKey = (el: WatchElement) => (el.slot ? slots.get(el.slot.trim())?.key ?? null : null);
+
   let bgIndex = 0;
   let textIndex = 0;
   let handIndex = 0;
   let wxIndex = 0;
+  let slotIconIndex = 0;
 
   /** Live text drawn from pre-rendered glyph sprites (pixel-faithful to the editor's font). */
   const glyphText = async (opts: {
@@ -117,10 +122,13 @@ export async function generateGarminProject(
     time?: { twelve: boolean; seconds: boolean; ampm: boolean };
     source?: DataSource;
     showUnit?: boolean;
+    slot?: string | null;
   }) => {
     const chars = opts.time
       ? [...new Set('0123456789:' + (opts.time.ampm ? ' AMP' : ''))].join('')
-      : charsFor(opts.source!, !!opts.showUnit, previewData, language);
+      : opts.slot
+        ? [...new Set([opts.source!, ...SLOT_OPTIONS.map((o) => o.source)].map((src) => charsFor(src, !!opts.showUnit, previewData, language)).join(''))].join('')
+        : charsFor(opts.source!, !!opts.showUnit, previewData, language);
     const h = Math.max(1, Math.round(opts.boxH));
     const fill = opts.color === 'none' ? 'rgba(0,0,0,0)' : hex(opts.color);
     const set = await renderGlyphSet(chars, h, opts.fontFamily, opts.fontWeight, opts.fontSize, fill, opts.stroke);
@@ -130,6 +138,7 @@ export async function generateGarminProject(
       k: 'text',
       tk: opts.time ? 'time' : 'src',
       src: opts.source ?? '',
+      slot: opts.slot ?? null,
       unit: !!opts.showUnit,
       tw: !!opts.time?.twelve,
       sec: !!opts.time?.seconds,
@@ -289,6 +298,7 @@ export async function generateGarminProject(
             angle: el.rotation,
             source: el.source,
             showUnit: el.showUnit,
+            slot: slotKey(el),
           }),
         );
         continue;
@@ -383,6 +393,7 @@ export async function generateGarminProject(
             st: el.startAngle,
             sw: Math.max(10, Math.min(360, el.sweep)),
             src: el.source,
+            slot: slotKey(el),
             rnd: el.rounded,
             rev: !!el.reverse,
           });
@@ -400,6 +411,7 @@ export async function generateGarminProject(
                 spacing: 0,
                 angle: 0,
                 source: el.source,
+                slot: slotKey(el),
               }),
             );
           }
@@ -418,6 +430,7 @@ export async function generateGarminProject(
             r: Math.round(Math.min(radius, segW / 2, t / 2)),
             c: cssToZeppColor(el.fillColor),
             src: el.source,
+            slot: slotKey(el),
             n,
             gap: Math.round(gap),
           });
@@ -425,6 +438,22 @@ export async function generateGarminProject(
             warnings.push(`"${el.name}" rotation is ignored — linear bars export axis-aligned.`);
           }
         }
+        continue;
+      }
+
+      if (el.type === 'icon' && slotKey(el)) {
+        await flush(first);
+        onProgress('Rendering slot icons');
+        const margin = Math.ceil(shadowFilterMargin(effectiveShadows(el)));
+        const w = Math.max(2, Math.round(el.width)) + margin * 2;
+        const h = Math.max(2, Math.round(el.height)) + margin * 2;
+        const idx = slotIconIndex++;
+        const ids: Rez[] = [];
+        for (const [i, opt] of SLOT_OPTIONS.entries()) {
+          const png = await renderIsolated(el, w, h, { ...iconPathOf(opt.icon), icon: opt.icon.iconName } as Partial<WatchElement>);
+          ids.push(addBitmap(`s${idx}_${i}`, png));
+        }
+        layers.push({ k: 'sicon', slot: slotKey(el), x: Math.round(el.x - w / 2), y: Math.round(el.y - h / 2), b: ids });
         continue;
       }
 
@@ -486,6 +515,21 @@ module SylarSpec {
         return ${mc(MONTH_NAMES[language])};
     }
 
+    const OPTION_COUNT = ${SLOT_OPTIONS.length};
+
+    // configurable complication slots: [propertyKey, title, default option]
+    function slots() {
+        return ${mc([...slots.values()].map((sl) => [sl.key, sl.name, sl.def]))};
+    }
+
+    function options() {
+        return ${mc(SLOT_OPTIONS.map((o) => o.source))};
+    }
+
+    function optionLabels() {
+        return ${mc(SLOT_OPTIONS.map((o) => o.label))};
+    }
+
     function layers() {
         return [
             ${normalLayers.map(mc).join(',\n            ')}
@@ -522,10 +566,15 @@ module SylarSpec {
 ${bitmaps.map((b) => `    <bitmap id="${b.id}" filename="${b.file}"/>`).join('\n')}
 </drawables>
 `;
+  const slotRes = settingsResources([...slots.values()]);
   const stringsXml = `<strings>
     <string id="AppName">${xmlEscape(project.name)}</string>
-</strings>
+${slots.size ? slotRes.strings.join('\n') + '\n' : ''}</strings>
 `;
+  if (slots.size) {
+    files['resources/settings/properties.xml'] = strToU8(slotRes.properties);
+    files['resources/settings/settings.xml'] = strToU8(slotRes.settings);
+  }
   const jungle = `project.manifest = manifest.xml
 project.typecheck = 0
 `;
@@ -557,6 +606,7 @@ the watch-face list. (Phone installs only work through the Connect IQ Store.)
 - Live values (time, date, heart rate, steps, battery, weather, …) are drawn in \`onUpdate\` from
   pre-rendered glyph images, so they keep the editor's fonts. Hands rotate with \`drawBitmap2\`.
 - Low-power (AMOLED Always-On) draws the AOD layout once a minute.
+${slots.size ? `- Configurable complications (${[...slots.values()].map((sl) => sl.name).join(', ')}): on the watch, long-press the face → Customize/Settings → Complications; or in the Connect IQ app (store installs).` : ''}
 ${warnings.length ? `\n## Export warnings\n\n${warnings.map((w) => `- ${w}`).join('\n')}\n` : ''}`;
 
   files['manifest.xml'] = strToU8(manifest);
@@ -566,6 +616,7 @@ ${warnings.length ? `\n## Export warnings\n\n${warnings.map((w) => `- ${w}`).joi
   files['source/SylarApp.mc'] = strToU8(APP_MC);
   files['source/SylarView.mc'] = strToU8(VIEW_MC);
   files['source/SylarSpec.mc'] = strToU8(specMc);
+  files['source/SylarSettings.mc'] = strToU8(SETTINGS_MC);
   files['README.md'] = strToU8(readme);
 
   onProgress('Zipping');

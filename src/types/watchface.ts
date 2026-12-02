@@ -123,6 +123,13 @@ export interface ElementBase {
   pivotY?: number;
   /** Element to pivot around instead of pivotX/pivotY, when set (uses the target's center) */
   pivotTargetId?: string;
+  /**
+   * Garmin only: name of a user-configurable complication slot. number /
+   * progressBar / icon elements sharing a slot name switch data source
+   * together from the watch face's settings (on the watch or in the Connect IQ
+   * app); the element's own source is the default.
+   */
+  slot?: string;
   /** Mirrors the element's own rendered content left-right/top-bottom, independent of rotation */
   flipX?: boolean;
   flipY?: boolean;
