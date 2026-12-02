@@ -798,8 +798,13 @@ export async function generateZeppProject(
             color: cssToZeppColor(el.fillColor),
             // Docs say 0° = 3 o'clock, but on a real Balance ARC_PROGRESS uses 0° = 12 o'clock,
             // clockwise — same as Sylar (a -90 shift drew the battery arc over the steps track).
-            start: el.startAngle,
-            end: el.startAngle + Math.max(10, Math.min(360, el.sweep)),
+            // Zepp draws round caps INSIDE the angle range (Sylar/SVG draws them outside), so widen a
+            // rounded arc by half its thickness at each end or the fill starts after a visible gap.
+            start: el.startAngle - (el.rounded && el.sweep < 360 ? (el.thickness / 2 / r) * (180 / Math.PI) : 0),
+            end:
+              el.startAngle +
+              Math.max(10, Math.min(360, el.sweep)) +
+              (el.rounded && el.sweep < 360 ? (el.thickness / 2 / r) * (180 / Math.PI) : 0),
             source: el.source,
             rounded: el.rounded,
             aod,
