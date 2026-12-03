@@ -293,13 +293,19 @@ function ElementProperties({ el }: { el: WatchElement }) {
             onChange={(v) => commitPatch({ rotateWith: v === 'none' ? undefined : v })}
           />
         )}
-        {(el.rotateWith === 'weekday' ||
-          el.rotateWith === 'monthday' ||
-          el.rotateWith === 'battery') && (
+        {el.rotateWith && (
           <SwitchField
             label="Reverse direction"
             checked={el.rotateReverse ?? false}
             onChange={(v) => commitPatch({ rotateReverse: v || undefined })}
+          />
+        )}
+        {el.rotateWith && (
+          <NumberField
+            label="Speed ×"
+            value={el.rotateRatio ?? 1}
+            step={0.1}
+            onChange={(v) => commitPatch({ rotateRatio: v === 1 ? undefined : v })}
           />
         )}
         {el.rotateWith === 'hour' && (

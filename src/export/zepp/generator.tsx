@@ -479,12 +479,16 @@ export async function generateZeppProject(
               `"${el.name}" has a manual rotation of ${el.rotation}° — Zepp OS pointers ignore it (time drives the angle).`,
             );
           }
+          if (el.type !== 'hand' && (el.rotateReverse || (el.rotateRatio ?? 1) !== 1)) {
+            warnings.push(`"${el.name}": Zepp OS time pointers can't reverse or change speed — it turns like a normal ${source} hand.`);
+          }
           layers.push({ kind: 'pointer', hand: source, path: name, cx, cy, px, py, aod });
         } else {
           layers.push({
             kind: 'rotator', source, path: name, cx, cy, px, py, offset: el.rotation, aod,
             reverse: el.rotateReverse || undefined,
           });
+          if ((el.rotateRatio ?? 1) !== 1) warnings.push(`"${el.name}": Zepp OS ignores the rotation speed multiplier.`);
         }
         continue;
       }

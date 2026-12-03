@@ -243,7 +243,8 @@ export async function generateGarminProject(
           px: Math.round(w / 2 + (world.x - el.x)),
           py: Math.round(h / 2 + (world.y - el.y)),
           off: el.rotation,
-          rev: !!el.rotateReverse && source !== 'hour' && source !== 'minute' && source !== 'second',
+          rev: !!el.rotateReverse,
+          ratio: el.rotateRatio ?? 1,
         });
         continue;
       }

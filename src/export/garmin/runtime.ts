@@ -392,6 +392,10 @@ class SylarView extends WatchUi.WatchFace {
         } else if (src.equals("battery")) {
             d = clamp01(System.getSystemStats().battery / 100.0) * 360.0;
         }
+        var ratio = l["ratio"];
+        if (ratio != null && ratio != 1) {
+            d = d * ratio;
+        }
         if (l["rev"]) {
             d = -d;
         }

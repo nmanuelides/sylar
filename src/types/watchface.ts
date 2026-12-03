@@ -113,10 +113,16 @@ export interface ElementBase {
   rotateWith?: RotationSource;
   /**
    * Rotate counterclockwise as the value grows — for dial artwork whose scale
-   * increases counterclockwise. Only honored for weekday/monthday/battery
-   * (time hands export as native pointers, which can't reverse).
+   * increases counterclockwise, or meshing gears. Time sources (hour/minute/
+   * second) honor it on Garmin only (Zepp exports them as native pointers).
    */
   rotateReverse?: boolean;
+  /**
+   * Speed multiplier for the live rotation (default 1) — e.g. a small gear
+   * meshing with a big one turns teethBig/teethSmall times faster. Garmin and
+   * the editor only; Zepp time pointers ignore it.
+   */
+  rotateRatio?: number;
   /** rotateWith === 'hour' only: jump hour-to-hour instead of sweeping smoothly with the minutes */
   rotateSteppedHour?: boolean;
   /** Rotation pivot as a fraction of the box (each axis may fall outside 0–1); defaults to the center (0.5, 0.5) */
