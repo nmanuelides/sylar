@@ -308,6 +308,15 @@ function ElementProperties({ el }: { el: WatchElement }) {
             onChange={(v) => commitPatch({ rotateRatio: v === 1 ? undefined : v })}
           />
         )}
+        {(el.rotateWith === 'hour' || el.rotateWith === 'minute' || el.rotateWith === 'second') && (
+          <NumberField
+            label="Step every (s)"
+            value={el.rotateStepSeconds ?? 1}
+            min={1}
+            step={1}
+            onChange={(v) => commitPatch({ rotateStepSeconds: v <= 1 ? undefined : Math.round(v) })}
+          />
+        )}
         {el.rotateWith === 'hour' && (
           <SwitchField
             label="Jump hour-to-hour"

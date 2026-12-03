@@ -377,7 +377,19 @@ class SylarView extends WatchUi.WatchFace {
             return;
         }
         var d = 0.0;
-        if (src.equals("hour")) {
+        var step = l["step"];
+        if (step != null && step > 1 && (src.equals("hour") || src.equals("minute") || src.equals("second"))) {
+            // advance only every <step> seconds, seconds included (so even hour wheels visibly step)
+            var t = clock.hour * 3600 + clock.min * 60 + clock.sec;
+            t -= t % step;
+            if (src.equals("second")) {
+                d = (t % 60) * 6.0;
+            } else if (src.equals("minute")) {
+                d = (t % 3600) * 0.1;
+            } else {
+                d = (t % 43200) / 120.0;
+            }
+        } else if (src.equals("hour")) {
             d = (clock.hour % 12 + clock.min / 60.0) * 30.0;
         } else if (src.equals("hourStep")) {
             d = (clock.hour % 12) * 30.0;

@@ -245,6 +245,7 @@ export async function generateGarminProject(
           off: el.rotation,
           rev: !!el.rotateReverse,
           ratio: el.rotateRatio ?? 1,
+          step: el.type === 'hand' ? 0 : (el.rotateStepSeconds ?? 0),
         });
         continue;
       }

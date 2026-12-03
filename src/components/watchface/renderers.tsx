@@ -714,7 +714,18 @@ export function ElementRenderer({
 export function elementTimeRotation(el: WatchElement, data: LiveData): number {
   if (el.type === 'hand') return handAngle(el.hand, data.now, el.hand === 'hour' && el.steppedHour);
   if (el.rotateWith) {
-    const angle = rotationSourceAngle(el.rotateWith, data, el.rotateSteppedHour) * (el.rotateRatio ?? 1);
+    const step = el.rotateStepSeconds ?? 0;
+    const src = el.rotateWith;
+    let base: number;
+    if (step > 1 && (src === 'hour' || src === 'minute' || src === 'second')) {
+      const d = data.now;
+      let t = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      t -= t % step;
+      base = src === 'second' ? (t % 60) * 6 : src === 'minute' ? (t % 3600) * 0.1 : (t % 43200) / 120;
+    } else {
+      base = rotationSourceAngle(src, data, el.rotateSteppedHour);
+    }
+    const angle = base * (el.rotateRatio ?? 1);
     return el.rotateReverse ? -angle : angle;
   }
   return 0;

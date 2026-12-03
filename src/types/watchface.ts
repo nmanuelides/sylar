@@ -123,6 +123,13 @@ export interface ElementBase {
    * the editor only; Zepp time pointers ignore it.
    */
   rotateRatio?: number;
+  /**
+   * Only advance every N seconds (e.g. 2 or 3): the live angle is taken from
+   * the time floored to a multiple of N seconds, and hour/minute/second
+   * sources then include the seconds (so even an hour wheel visibly steps).
+   * Garmin and the editor only.
+   */
+  rotateStepSeconds?: number;
   /** rotateWith === 'hour' only: jump hour-to-hour instead of sweeping smoothly with the minutes */
   rotateSteppedHour?: boolean;
   /** Rotation pivot as a fraction of the box (each axis may fall outside 0–1); defaults to the center (0.5, 0.5) */
