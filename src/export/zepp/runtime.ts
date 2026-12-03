@@ -545,6 +545,7 @@ WatchFace({
       }
 
       if (l.kind === 'rotator') {
+        if (l.source === 'second' || (l.source === 'minute' && l.ratio)) needSeconds = true
         // No native pointer widget for weekday/monthday/battery — a plain
         // IMG's angle is updated by hand. Unlike TIME_POINTER's posX/posY
         // (pivot within the image), IMG's pos_x/pos_y is the image's top-left,
@@ -569,10 +570,16 @@ WatchFace({
           } else if (l.source === 'monthday') {
             const date = num(time && time.getDate ? time.getDate() : 1) || 1 // 1..31
             delta = (((date - 1) % 31 + 31) % 31) * (360 / 31)
-          } else if (l.source === 'hour') {
+          } else if (l.source === 'hour' && !l.smooth) {
             const h = time ? time.getHours() % 12 : 0
             delta = h * 30
+          } else if (time) {
+            // hour (smooth) / minute / second — gear-train wheels
+            let t = time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds()
+            if (l.step > 1) t -= t % l.step
+            delta = l.source === 'second' ? (t % 60) * 6 : l.source === 'minute' ? (t % 3600) * 0.1 : (t % 43200) / 120
           }
+          if (l.ratio) delta *= l.ratio
           const deg = l.offset + (l.reverse ? -delta : delta)
           try { w.setProperty(ui.prop.ANGLE, ((deg % 360) + 360) % 360) } catch (e) { /* ignore */ }
         })

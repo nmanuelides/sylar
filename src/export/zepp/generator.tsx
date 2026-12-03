@@ -139,10 +139,16 @@ interface PointerSpec {
 }
 
 interface RotatorSpec {
-  source: 'weekday' | 'monthday' | 'battery' | 'hour';
+  source: 'weekday' | 'monthday' | 'battery' | 'hour' | 'minute' | 'second';
   path: string; cx: number; cy: number; px: number; py: number; offset: number; aod: boolean;
   /** Rotate counterclockwise as the value grows (CCW dial artwork) */
   reverse?: boolean;
+  /** Angle multiplier (gear trains) */
+  ratio?: number;
+  /** Time sources: only move every N seconds */
+  step?: number;
+  /** Continuous (non-stepped) hour angle */
+  smooth?: boolean;
 }
 
 /**
@@ -480,15 +486,24 @@ export async function generateZeppProject(
             );
           }
           if (el.type !== 'hand' && (el.rotateReverse || (el.rotateRatio ?? 1) !== 1 || (el.rotateStepSeconds ?? 1) > 1)) {
-            warnings.push(`"${el.name}": Zepp OS time pointers can't reverse, change speed or step every N seconds — it turns like a normal ${source} hand.`);
+            // Gear-train wheel: a native TIME_POINTER can't reverse/scale, so
+            // drive a plain IMG's angle from the clock instead.
+            layers.push({
+              kind: 'rotator', source, path: name, cx, cy, px, py, offset: el.rotation, aod,
+              reverse: el.rotateReverse || undefined,
+              ratio: (el.rotateRatio ?? 1) !== 1 ? el.rotateRatio : undefined,
+              step: (el.rotateStepSeconds ?? 1) > 1 ? el.rotateStepSeconds : undefined,
+              smooth: source === 'hour' || undefined,
+            });
+            continue;
           }
           layers.push({ kind: 'pointer', hand: source, path: name, cx, cy, px, py, aod });
         } else {
           layers.push({
             kind: 'rotator', source, path: name, cx, cy, px, py, offset: el.rotation, aod,
             reverse: el.rotateReverse || undefined,
+            ratio: (el.rotateRatio ?? 1) !== 1 ? el.rotateRatio : undefined,
           });
-          if ((el.rotateRatio ?? 1) !== 1) warnings.push(`"${el.name}": Zepp OS ignores the rotation speed multiplier.`);
         }
         continue;
       }
