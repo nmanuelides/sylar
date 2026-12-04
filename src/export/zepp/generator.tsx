@@ -480,11 +480,6 @@ export async function generateZeppProject(
             kind: 'rotator', source: 'hour', path: name, cx, cy, px, py, offset: el.rotation, aod,
           });
         } else if (source === 'hour' || source === 'minute' || source === 'second') {
-          if (el.rotation !== 0) {
-            warnings.push(
-              `"${el.name}" has a manual rotation of ${el.rotation}° — Zepp OS pointers ignore it (time drives the angle).`,
-            );
-          }
           if (el.type !== 'hand' && (el.rotateReverse || (el.rotateRatio ?? 1) !== 1 || (el.rotateStepSeconds ?? 1) > 1)) {
             // Gear-train wheel: a native TIME_POINTER can't reverse/scale, so
             // drive a plain IMG's angle from the clock instead.
@@ -496,6 +491,11 @@ export async function generateZeppProject(
               smooth: source === 'hour' || undefined,
             });
             continue;
+          }
+          if (el.rotation !== 0) {
+            warnings.push(
+              `"${el.name}" has a manual rotation of ${el.rotation}° — Zepp OS pointers ignore it (time drives the angle).`,
+            );
           }
           layers.push({ kind: 'pointer', hand: source, path: name, cx, cy, px, py, aod });
         } else {
